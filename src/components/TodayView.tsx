@@ -66,7 +66,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [petBubble, setPetBubble] = useState<string | null>(null);
   const [capyAction, setCapyAction] = useState<CapyAction>('idle');
   const [actionNonce, setActionNonce] = useState(0);
-  const [manualMoodIdx, setManualMoodIdx] = useState<number | null>(null);
   const mName = mascotName.trim() || '巴拉';
 
   if (!weather || !briefing) {
@@ -79,7 +78,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }
 
   const baseMood = resolveCapybaraMood(weather, briefing);
-  const autoMood: CapybaraMood =
+  const capyMood: CapybaraMood =
     effectPreview === 'heavy-storm'
       ? 'storm'
       : effectPreview === 'light-rain'
@@ -91,8 +90,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
             : effectPreview === 'spring'
               ? 'holiday-outing'
               : baseMood;
-  const capyMood: CapybaraMood = manualMoodIdx !== null ? PLAY_MOODS[manualMoodIdx] : autoMood;
   const moodMeta = getCapybaraMoodMeta(capyMood, mName);
+  void PLAY_MOODS;
 
   const handlePetCapy = () => {
     const line = moodMeta.petLines[petCount % moodMeta.petLines.length];
@@ -100,6 +99,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setCapyAction('happy');
     setActionNonce((n) => n + 1);
     setPetBubble(line);
+  };
+
+  const handleOnsen = () => {
+    setCapyAction('onsen');
+    setActionNonce((n) => n + 1);
+    setPetBubble(`呼～泡進熱呼呼的木桶溫泉，整隻都融化了 ♨️🍊`);
   };
 
   const handleFeedOrange = () => {
@@ -116,30 +121,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setPetBubble(`啊～～張大嘴巴伸個大懶腰，全身都鬆開了 🍊✨`);
   };
 
-  const handleWaveHello = () => {
-    setCapyAction('wave');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`嗨嗨～${mName}舉起小爪子跟你揮手手喔！今天也要順順利利 🐾`);
-  };
-
   const handleCheckPhone = () => {
     setCapyAction('phone');
     setActionNonce((n) => n + 1);
     setPetBubble(`靠在抱枕上幫你滑一下今天的天氣跟行事曆～ 📱✨`);
   };
 
-  const handleCycleOutfit = () => {
-    const nextIdx = manualMoodIdx === null ? (PLAY_MOODS.indexOf(autoMood) + 1) % PLAY_MOODS.length : manualMoodIdx + 1;
-    if (nextIdx >= PLAY_MOODS.length) {
-      setManualMoodIdx(null);
-      setPetBubble(`換回今天天氣的專屬姿勢囉！`);
-    } else {
-      setManualMoodIdx(nextIdx);
-      const nextMeta = getCapybaraMoodMeta(PLAY_MOODS[nextIdx], mName);
-      setPetBubble(`登愣～${nextMeta.badge}`);
-    }
-    setCapyAction('happy');
+  const handleBlanket = () => {
+    setCapyAction('blanket');
     setActionNonce((n) => n + 1);
+    setPetBubble(`整隻裹進奶油毛毯裡最暖呼呼了，好不想出來 🧣💛`);
   };
 
   const now = new Date();
@@ -255,8 +246,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button type="button" className="capy-mini-btn" onClick={handlePetCapy}>
                 摸摸頭
               </button>
-              <button type="button" className="capy-mini-btn" onClick={handleWaveHello}>
-                揮手手 🐾
+              <button type="button" className="capy-mini-btn" onClick={handleOnsen}>
+                泡溫泉 ♨️
               </button>
               <button type="button" className="capy-mini-btn" onClick={handleFeedOrange}>
                 餵菜菜 🥬
@@ -267,8 +258,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button type="button" className="capy-mini-btn" onClick={handleCheckPhone}>
                 滑手機 📱
               </button>
-              <button type="button" className="capy-mini-btn" onClick={handleCycleOutfit}>
-                換姿勢
+              <button type="button" className="capy-mini-btn" onClick={handleBlanket}>
+                裹毛毯 🧣
               </button>
             </div>
           </div>

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 
-export type CapyAction = 'idle' | 'happy' | 'eating' | 'yawning' | 'wave' | 'phone';
+export type CapyAction = 'idle' | 'happy' | 'eating' | 'yawning' | 'phone' | 'onsen' | 'blanket';
 
 interface CapybaraMascotProps {
   mood: CapybaraMood;
@@ -534,7 +534,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     if (!autonomous) return;
     let t1 = 0;
     let t2 = 0;
-    const skits: Array<'wave' | OriginalPoseKey> = ['wave', 'yawn', 'phone', 'eat', 'onsen'];
+    const skits: OriginalPoseKey[] = ['yawn', 'phone', 'eat', 'onsen', 'blanket'];
     let step = 0;
 
     const nextAct = () => {
@@ -542,16 +542,11 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         if (mood === 'sunny') {
           const pick = skits[step % skits.length];
           step += 1;
-          if (pick === 'wave') {
-            waveImpulseRef.current = 1;
-            t2 = window.setTimeout(nextAct, 2500);
-          } else {
-            setAutoPoseOverride(pick);
-            t2 = window.setTimeout(() => {
-              setAutoPoseOverride(null);
-              nextAct();
-            }, 3400);
-          }
+          setAutoPoseOverride(pick);
+          t2 = window.setTimeout(() => {
+            setAutoPoseOverride(null);
+            nextAct();
+          }, 3400);
         } else {
           nextAct();
         }
@@ -573,9 +568,10 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     if (action === 'happy') {
       petImpulseRef.current = 1;
       spawnBurst(['♥', '✨', '🍊']);
-    } else if (action === 'wave') {
-      waveImpulseRef.current = 1;
-      spawnBurst(['🐾', '✨', '♥']);
+    } else if (action === 'onsen') {
+      spawnBurst(['♨️', '✨', '🍊']);
+    } else if (action === 'blanket') {
+      spawnBurst(['✨', '💛', '🍊']);
     } else if (action === 'eating') {
       spawnBurst(['🥬', '✨', '🍊']);
     } else if (action === 'yawning') {
@@ -584,7 +580,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       spawnBurst(['📱', '✨', '🍊']);
     }
 
-    const dur = action === 'eating' || action === 'yawning' || action === 'phone' ? 3600 : 2000;
+    const dur = action === 'happy' ? 1800 : 3800;
     const timer = window.setTimeout(() => setActiveAction('idle'), dur);
     return () => window.clearTimeout(timer);
   }, [actionNonce, action]);
@@ -616,9 +612,11 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         ? 'yawn'
         : activeAction === 'phone'
           ? 'phone'
-          : activeAction === 'wave'
-            ? 'chill'
-            : autoPoseOverride ?? moodToOriginalPose(mood);
+          : activeAction === 'onsen'
+            ? 'onsen'
+            : activeAction === 'blanket'
+              ? 'blanket'
+              : autoPoseOverride ?? moodToOriginalPose(mood);
 
   const poseInfo = ORIGINAL_POSES[poseKey];
   const isWeatherRainy = (mood === 'rainy' || mood === 'storm') && activeAction === 'idle' && !autoPoseOverride;
