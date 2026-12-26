@@ -24,10 +24,10 @@ interface CapybaraMascotProps {
   className?: string;
 }
 
-type OriginalPoseKey = 'chill' | 'sleep' | 'phone' | 'onsen' | 'eat' | 'blanket' | 'yawn';
-type MeshAnimMode = OriginalPoseKey | 'walk' | 'grabbed';
+type OriginalPoseKey = 'chill' | 'sleep' | 'phone' | 'onsen' | 'eat' | 'blanket' | 'yawn' | 'walk';
+type MeshAnimMode = OriginalPoseKey | 'grabbed';
 
-// Exclusively uses the 7 exact original illustrations from the user's 2 uploaded images
+// Exclusively uses the exact original illustrations uploaded by the user
 const ORIGINAL_POSES: Record<OriginalPoseKey, { src: string; alt: string }> = {
   chill: { src: './capy/capy-chill.png', alt: '頂著橘子的卡比巴拉' },
   sleep: { src: './capy/capy-sleep.png', alt: '趴著睡覺的卡比巴拉' },
@@ -36,6 +36,7 @@ const ORIGINAL_POSES: Record<OriginalPoseKey, { src: string; alt: string }> = {
   eat: { src: './capy/capy-eat.png', alt: '正在嚼嚼吃菜葉的卡比巴拉' },
   blanket: { src: './capy/capy-blanket.png', alt: '裹著奶油毛毯的卡比巴拉' },
   yawn: { src: './capy/capy-yawn.png', alt: '伸大懶腰打哈欠的卡比巴拉' },
+  walk: { src: './capy/capy-walk.png', alt: '四腳邁步走路的卡比巴拉' },
 };
 
 function moodToOriginalPose(mood: CapybaraMood): OriginalPoseKey {
@@ -517,40 +518,52 @@ function deformOriginalPose(
     }
 
     case 'walk': {
-      // Lively waddling step-by-step walking gait on original capy-chill.png!
-      const stride = t * 8.2;
-      const stepL = Math.max(0, Math.sin(stride));
-      const stepR = Math.max(0, Math.sin(stride + Math.PI));
-      const waddle = Math.sin(stride) * 0.11;
-      const hop = Math.abs(Math.sin(stride)) * 0.042;
+      // True 4-legged diagonal quadruped walking gait on user's exact capy-walk.png!
+      const stride = t * 7.8;
+      const phaseA = Math.sin(stride); // Back-Left & Front-Right pair
+      const phaseB = Math.sin(stride + Math.PI); // Back-Right & Front-Left pair
+      const liftA = Math.max(0, phaseA);
+      const liftB = Math.max(0, phaseB);
 
-      // Whole upper body waddles side-to-side & hops on every footstep!
-      const bodyMask = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.85), 2.2));
-      const [bdu, bdv] = addPivotRot(u, v, 0.48, 0.78, waddle, bodyMask);
+      // Gentle rhythmic body bounce & cozy waddle pitch with every step
+      const hop = Math.abs(Math.sin(stride)) * 0.032;
+      const bodyW = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.88), 2.8));
+      const [bdu, bdv] = addPivotRot(u, v, 0.48, 0.62, Math.sin(stride) * 0.045, bodyW);
       du += bdu;
-      dv += bdv - hop * bodyMask;
+      dv += bdv - hop * bodyW;
 
-      // Left Foot (0.15, 0.82) & Right Foot (0.48, 0.85) visibly stepping high & forward!
-      const footLW = gauss(u, v, 0.16, 0.82, 0.11, 0.11);
-      const footRW = gauss(u, v, 0.48, 0.84, 0.11, 0.11);
-      const [fldu, fldv] = addPivotRot(u, v, 0.24, 0.78, -0.45 * stepL, footLW);
-      const [frdu, frdv] = addPivotRot(u, v, 0.54, 0.78, 0.45 * stepR, footRW);
-      du += fldu + frdu + (stepL - 0.3) * 0.032 * footLW - (stepR - 0.3) * 0.032 * footRW;
-      dv += fldv + frdv - stepL * 0.055 * footLW - stepR * 0.055 * footRW;
+      // 1. Back-Left Leg (hip 0.16, 0.72 -> foot 0.16, 0.86)
+      const blW = gauss(u, v, 0.16, 0.85, 0.09, 0.12);
+      const [bldu, bldv] = addPivotRot(u, v, 0.16, 0.70, -phaseA * 0.42, blW);
+      du += bldu + phaseA * 0.028 * blW;
+      dv += bldv - liftA * 0.042 * blW;
 
-      // Left & Right Paws swinging enthusiastically in opposite walking phase!
-      const pawLW = gauss(u, v, 0.31, 0.62, 0.1, 0.1);
-      const pawRW = gauss(u, v, 0.49, 0.63, 0.11, 0.1);
-      const [pldu, pldv] = addPivotRot(u, v, 0.27, 0.54, Math.sin(stride + Math.PI) * 0.38, pawLW);
-      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.57, Math.sin(stride) * 0.38, pawRW);
-      du += pldu + prdu;
-      dv += pldv + prdv;
+      // 2. Back-Right Leg (hip 0.34, 0.75 -> foot 0.36, 0.85)
+      const brW = gauss(u, v, 0.36, 0.85, 0.085, 0.105);
+      const [brdu, brdv] = addPivotRot(u, v, 0.34, 0.74, -phaseB * 0.4, brW);
+      du += brdu + phaseB * 0.025 * brW;
+      dv += brdv - liftB * 0.038 * brW;
 
-      // Tangerine & Ears bouncing joyfully with follow-through!
-      const yuzuW = gauss(u, v, 0.51, 0.14, 0.13, 0.12);
-      const [ydu, ydv] = addPivotRot(u, v, 0.51, 0.22, Math.sin(stride - 0.6) * 0.24, yuzuW);
+      // 3. Front-Left Leg (shoulder 0.54, 0.74 -> foot 0.57, 0.88)
+      const flW = gauss(u, v, 0.57, 0.86, 0.09, 0.12);
+      const [fldu, fldv] = addPivotRot(u, v, 0.54, 0.72, -phaseB * 0.42, flW);
+      du += fldu + phaseB * 0.028 * flW;
+      dv += fldv - liftB * 0.044 * flW;
+
+      // 4. Front-Right Lifted Paw (shoulder 0.70, 0.70 -> paw 0.76, 0.82)
+      const frW = gauss(u, v, 0.75, 0.81, 0.095, 0.115);
+      const [frdu, frdv] = addPivotRot(u, v, 0.69, 0.69, -phaseA * 0.46, frW);
+      du += frdu + phaseA * 0.03 * frW;
+      dv += frdv - liftA * 0.046 * frW;
+
+      // 5. Tangerine (0.68, 0.16) & Ears bobbing with follow-through!
+      const yuzuW = gauss(u, v, 0.68, 0.16, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.68, 0.24, Math.sin(stride - 0.55) * 0.2, yuzuW);
       du += ydu;
-      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.025 * yuzuW;
+      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.018 * yuzuW;
+
+      // 6. Floating Bubbles (0.36, 0.23) gently bobbing behind head
+      dv -= (Math.sin(stride * 0.6) + 1) * 0.016 * gauss(u, v, 0.36, 0.23, 0.11, 0.12);
       break;
     }
 
@@ -702,7 +715,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             : effectiveAction === 'blanket'
               ? 'blanket'
               : effectiveAction === 'walk'
-                ? 'chill'
+                ? 'walk'
                 : autoPoseOverride ?? moodToOriginalPose(mood);
 
   const animMode: MeshAnimMode =

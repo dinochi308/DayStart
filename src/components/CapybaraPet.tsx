@@ -394,8 +394,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       break;
   }
 
-  // Original chill drawing faces LEFT naturally (-1). Flip horizontally when walking RIGHT (+1)!
-  const shouldFlip = petState === 'walk' && renderPos.facing === 1;
+  // User's exact capy-walk.png naturally faces RIGHT (+1). Flip horizontally when walking LEFT (-1)!
+  const shouldFlip = petState === 'walk' && renderPos.facing === -1;
 
   return (
     <div className="shimeji-layer" aria-label="畫面漫步卡比巴拉小精靈">
