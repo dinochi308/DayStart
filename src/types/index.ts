@@ -4,6 +4,8 @@ export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export type DarkPalette = 'warm-slate' | 'forest' | 'dusk-plum' | 'obsidian' | 'midnight';
 
+export type EffectPreview = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' | 'light-rain' | 'heavy-storm';
+
 export type ColdSensitivity = 'cold' | 'normal' | 'warm';
 
 export type WorkMode = 'red-day-off' | 'shift';
@@ -195,6 +197,8 @@ export interface UserSettings {
   location: CityLocation;
   theme: ThemeMode;
   darkPalette?: DarkPalette;
+  weatherEffectsEnabled?: boolean;
+  effectPreview?: EffectPreview;
   coldSensitivity: ColdSensitivity;
   workMode: WorkMode;
   morningNotifyEnabled: boolean;

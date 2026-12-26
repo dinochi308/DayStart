@@ -31,6 +31,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   location: DEFAULT_CITY,
   theme: 'auto',
   darkPalette: 'warm-slate',
+  weatherEffectsEnabled: true,
+  effectPreview: 'auto',
   coldSensitivity: 'normal',
   workMode: 'red-day-off',
   morningNotifyEnabled: true,
@@ -191,6 +193,8 @@ export const App: React.FC = () => {
         weatherCode={weather?.current.weatherCode ?? 1}
         resolvedTone={resolvedTone}
         darkPalette={activeDarkPalette}
+        weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}
+        effectPreview={settings.effectPreview ?? 'auto'}
       />
 
       <TopNotificationBanner notification={banner} onDismiss={() => setBanner(null)} />

@@ -11,7 +11,7 @@ import {
   Sparkles,
   Thermometer,
 } from 'lucide-react';
-import { ColdSensitivity, DarkPalette, ThemeMode, TopBannerNotification, UserSettings } from '../types';
+import { ColdSensitivity, DarkPalette, EffectPreview, ThemeMode, TopBannerNotification, UserSettings } from '../types';
 import {
   NotificationPermissionState,
   getNotificationPermission,
@@ -68,6 +68,16 @@ const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; 
   { id: 'dusk-plum', label: '暮色莓紫', bg: '#241C30', accent: '#D8B4F8' },
   { id: 'obsidian', label: '純粹曜石黑', bg: '#141416', accent: '#F0F1F4' },
   { id: 'midnight', label: '靜夜深藍', bg: '#152236', accent: '#5AC8FA' },
+];
+
+const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [
+  { id: 'auto', label: '即時自動' },
+  { id: 'spring', label: '春櫻飄落' },
+  { id: 'summer', label: '夏陽微光' },
+  { id: 'autumn', label: '秋楓緩降' },
+  { id: 'winter', label: '冬雪靜霧' },
+  { id: 'light-rain', label: '細雨特效' },
+  { id: 'heavy-storm', label: '大雨打雷' },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -452,6 +462,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
           </div>
+
+          <div className="settings-row">
+            <div className="settings-row__info">
+              <span className="settings-row__label">季節與天氣動態背景</span>
+              <span className="settings-row__desc">
+                依春夏秋冬與即時天氣自動顯示櫻花、暖光、楓葉、細雪、雨滴與雷電閃光
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.weatherEffectsEnabled ?? true}
+              className={`apple-switch ${(settings.weatherEffectsEnabled ?? true) ? 'apple-switch--on' : ''}`}
+              onClick={() =>
+                onChange((prev) => ({
+                  ...prev,
+                  weatherEffectsEnabled: !(prev.weatherEffectsEnabled ?? true),
+                }))
+              }
+            >
+              <span className="apple-switch__knob" />
+            </button>
+          </div>
+
+          {(settings.weatherEffectsEnabled ?? true) && (
+            <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+              <div className="settings-row__info">
+                <span className="settings-row__label">背景特效模式 / 預覽</span>
+                <span className="settings-row__desc">平日選「即時自動」即可，也能隨時點選預覽其他季節或雷雨</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {EFFECT_PREVIEW_OPTIONS.map((opt) => {
+                  const active = (settings.effectPreview ?? 'auto') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChange((prev) => ({ ...prev, effectPreview: opt.id }))}
+                      className="secondary-btn"
+                      style={{
+                        padding: '7px 12px',
+                        borderColor: active ? 'var(--accent-blue)' : undefined,
+                        background: active ? 'var(--accent-blue-soft)' : undefined,
+                        color: active ? 'var(--accent-blue)' : undefined,
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="settings-row" style={{ alignItems: 'flex-start' }}>
             <div className="settings-row__info">
