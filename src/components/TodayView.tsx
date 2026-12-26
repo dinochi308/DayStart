@@ -35,22 +35,6 @@ interface TodayViewProps {
 
 const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
-// Strictly <= 10 characters lazy Capybara quotes for the Hero tap easter egg
-const LAZY_QUOTES = [
-  '今天風大，橘子要飛了',
-  '不想出門也沒關係',
-  '再躺五分鐘就好',
-  '慢一點也來得及喔',
-  '今天先當隻廢水豚',
-  '橘子還在，穩的啦',
-  '深呼吸，慢慢來',
-  '先喝口水再出發吧',
-  '有我在不用著急喔',
-  '發呆也是正經事',
-  '被窩引力有點強喔',
-  '今日份好運已送達',
-];
-
 export const TodayView: React.FC<TodayViewProps> = ({
   weather,
   briefing,
@@ -64,19 +48,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
 }) => {
   const mName = mascotName.trim() || '巴拉';
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const [capyBubble, setCapyBubble] = useState<{ text: string; key: number } | null>(null);
-  const [capyBouncing, setCapyBouncing] = useState(false);
-
   const highlightTimerRef = useRef(0);
-  const bubbleTimerRef = useRef(0);
-  const bounceTimerRef = useRef(0);
-  const lastQuoteIdxRef = useRef(-1);
 
   useEffect(() => {
     return () => {
       window.clearTimeout(highlightTimerRef.current);
-      window.clearTimeout(bubbleTimerRef.current);
-      window.clearTimeout(bounceTimerRef.current);
     };
   }, []);
 
@@ -90,25 +66,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightedId(null);
     }, 1150);
-  };
-
-  const handleHeroCapyTap = () => {
-    let idx = Math.floor(Math.random() * LAZY_QUOTES.length);
-    if (idx === lastQuoteIdxRef.current) {
-      idx = (idx + 1) % LAZY_QUOTES.length;
-    }
-    lastQuoteIdxRef.current = idx;
-
-    setCapyBouncing(false);
-    window.requestAnimationFrame(() => {
-      setCapyBouncing(true);
-    });
-    window.clearTimeout(bounceTimerRef.current);
-    bounceTimerRef.current = window.setTimeout(() => setCapyBouncing(false), 440);
-
-    setCapyBubble({ text: LAZY_QUOTES[idx], key: Date.now() });
-    window.clearTimeout(bubbleTimerRef.current);
-    bubbleTimerRef.current = window.setTimeout(() => setCapyBubble(null), 2500);
   };
 
   if (!weather || !briefing) {
@@ -145,8 +102,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   return (
     <div className="today-stack">
-      {/* ===== 1. Hero Atmospheric Summary + Dynamic Capybara Companion ===== */}
+      {/* ===== 1. Centered Minimalist Hero Weather Section (3 Balanced Rows) ===== */}
       <section className="hero-section">
+        {/* Row 1: Date + Holiday/Work Badge */}
         <div className="hero-date-line">
           <span className="tabular">{dateLabel}</span>
           {briefing.dayStatus.isOffWork ? (
@@ -170,59 +128,44 @@ export const TodayView: React.FC<TodayViewProps> = ({
           )}
         </div>
 
-        <div className="hero-top">
-          <div className="hero-temp-row">
-            <span className="hero-temp tabular">{Math.round(weather.current.temp)}°</span>
-            <div className="hero-condition-col">
-              <div className="hero-condition" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {renderWeatherIcon(weather.current.weatherCode, 22, weather.today.maxRainProb)}
-                <span>{currentDesc}</span>
-              </div>
-              <div className="hero-hilo tabular">
-                <span>高 {weather.today.maxTemp}°</span>
-                <span>低 {weather.today.minTemp}°</span>
-                <span>體感 {Math.round(weather.current.apparentTemp)}°</span>
-              </div>
+        {/* Row 2: Big Temperature + Weather Condition & Hi/Lo/Feels-Like */}
+        <div className="hero-temp-row">
+          <span className="hero-temp tabular">{Math.round(weather.current.temp)}°</span>
+          <div className="hero-condition-col">
+            <div className="hero-condition">
+              {renderWeatherIcon(weather.current.weatherCode, 22, weather.today.maxRainProb)}
+              <span>{currentDesc}</span>
             </div>
-
-            {/* Dynamic Wardrobe Hero Capybara with Tap Easter Egg */}
-            <div className="hero-mascot-slot">
-              {capyBubble && (
-                <div key={capyBubble.key} className="hero-capy-bubble" role="status" aria-live="polite">
-                  {capyBubble.text}
-                </div>
-              )}
-              <div className={`hero-capy-stage ${capyBouncing ? 'hero-capy-stage--bounce' : ''}`}>
-                <CapybaraMascot
-                  mood={briefing.heroCapyMood}
-                  size={88}
-                  interactive
-                  onPet={handleHeroCapyTap}
-                />
-              </div>
+            <div className="hero-hilo tabular">
+              <span>高 {weather.today.maxTemp}°</span>
+              <span className="hero-hilo__sep" aria-hidden="true">·</span>
+              <span>低 {weather.today.minTemp}°</span>
+              <span className="hero-hilo__sep" aria-hidden="true">·</span>
+              <span>體感 {Math.round(weather.current.apparentTemp)}°</span>
             </div>
           </div>
+        </div>
 
-          <div className="hero-meta-right">
-            <button type="button" className="source-trust-btn" onClick={onOpenSources}>
-              <span className={`trust-dot ${weather.isFallback ? 'trust-dot--warn' : ''}`} />
-              <Layers size={13} />
-              <span className="tabular">
-                {weather.isFallback
-                  ? '離線預估模式'
-                  : `${okSources} 氣象源融合 · 一致度 ${weather.confidence}%`}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="source-trust-btn"
-              onClick={onRefresh}
-              aria-label="重新整理氣象資料"
-              title="重新整理多方氣象"
-            >
-              <RefreshCw size={13} className={loading ? 'spin' : ''} />
-            </button>
-          </div>
+        {/* Row 3: Multi-Source Consensus Pill + Refresh */}
+        <div className="hero-meta-right">
+          <button type="button" className="source-trust-btn" onClick={onOpenSources}>
+            <span className={`trust-dot ${weather.isFallback ? 'trust-dot--warn' : ''}`} />
+            <Layers size={13} />
+            <span className="tabular">
+              {weather.isFallback
+                ? '離線預估模式'
+                : `${okSources} 氣象源融合 · 一致度 ${weather.confidence}%`}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="source-trust-btn source-trust-btn--icon"
+            onClick={onRefresh}
+            aria-label="重新整理氣象資料"
+            title="重新整理多方氣象"
+          >
+            <RefreshCw size={13} className={loading ? 'spin' : ''} />
+          </button>
         </div>
       </section>
 
@@ -278,7 +221,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      {/* ===== 3. Hourly Temperature & Rain Rhythm (Moved Directly Below Whisper) ===== */}
+      {/* ===== 3. Hourly Temperature & Rain Rhythm ===== */}
       <section id="card-hourly" className="glass-panel glass-card">
         <div className="card-kicker">
           <span className="card-kicker__left">

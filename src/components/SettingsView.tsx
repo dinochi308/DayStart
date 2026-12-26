@@ -148,10 +148,10 @@ const THEME_PALETTE_OPTIONS: Array<{
 
 const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [
   { id: 'auto', label: '即時自動' },
-  { id: 'spring', label: '春櫻飄落' },
-  { id: 'summer', label: '夏陽微光' },
-  { id: 'autumn', label: '秋楓緩降' },
-  { id: 'winter', label: '冬雪靜霧' },
+  { id: 'spring', label: '春・樹陰櫻花' },
+  { id: 'summer', label: '夏・水波藍天' },
+  { id: 'autumn', label: '秋・層疊楓葉' },
+  { id: 'winter', label: '冬・積雪雪印' },
   { id: 'light-rain', label: '細雨特效' },
   { id: 'heavy-storm', label: '大雨打雷' },
 ];
@@ -685,9 +685,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">季節與天氣動態背景</span>
+              <span className="settings-row__label">四季空間背景與卡片裝飾</span>
               <span className="settings-row__desc">
-                依春夏秋冬與即時天氣自動顯示櫻花、暖光、楓葉、細雪、雨滴與雷電閃光
+                依春夏秋冬切換樹陰櫻花、水波藍天、層疊楓葉、積雪雪印空間光影與毛玻璃卡片邊緣裝飾
               </span>
             </div>
             <button

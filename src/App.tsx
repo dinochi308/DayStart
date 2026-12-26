@@ -19,6 +19,7 @@ import { fireSystemNotification } from './services/notificationService';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useMorningScheduler } from './hooks/useMorningScheduler';
 import { SkyBackdrop } from './components/SkyBackdrop';
+import { getCurrentSeason } from './components/WeatherEffects';
 import { TopNotificationBanner } from './components/TopNotificationBanner';
 import { TodayView } from './components/TodayView';
 import { ScheduleView } from './components/ScheduleView';
@@ -159,22 +160,23 @@ export const App: React.FC = () => {
 
   const activePalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
 
-  const isWinterSnow = useMemo(() => {
-    if (!(settings.weatherEffectsEnabled ?? true)) return false;
+  const activeSeason: 'spring' | 'summer' | 'autumn' | 'winter' | 'none' = useMemo(() => {
+    if (!(settings.weatherEffectsEnabled ?? true)) return 'none';
     const preview = settings.effectPreview ?? 'auto';
-    if (preview === 'winter') return true;
-    if (preview !== 'auto') return false;
-    const month = new Date().getMonth() + 1;
+    if (preview === 'spring' || preview === 'summer' || preview === 'autumn' || preview === 'winter') {
+      return preview;
+    }
     const code = weather?.current.weatherCode ?? 1;
     const isSnowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
-    const isColdSnap = (weather?.current.temp ?? 20) <= 14;
-    return month === 12 || month === 1 || month === 2 || isSnowCode || isColdSnap;
+    if (isSnowCode) return 'winter';
+    return getCurrentSeason();
   }, [settings.weatherEffectsEnabled, settings.effectPreview, weather]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-tone', resolvedTone);
     document.documentElement.setAttribute('data-palette', activePalette);
-    document.documentElement.setAttribute('data-season-snow', isWinterSnow ? 'true' : 'false');
+    document.documentElement.setAttribute('data-season', activeSeason);
+    document.documentElement.setAttribute('data-season-snow', activeSeason === 'winter' ? 'true' : 'false');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     const lightHex: Record<DarkPalette, string> = {
       'warm-slate': '#fdf8ee',
@@ -196,7 +198,7 @@ export const App: React.FC = () => {
         resolvedTone === 'dark' ? darkHex[activePalette] : lightHex[activePalette]
       );
     }
-  }, [resolvedTone, activePalette, isWinterSnow]);
+  }, [resolvedTone, activePalette, activeSeason]);
 
   const handlePreviewLiveBanner = () => {
     if (!weather || !briefing) return;
@@ -249,6 +251,7 @@ export const App: React.FC = () => {
         rainProb={weather?.today.maxRainProb ?? 0}
         resolvedTone={resolvedTone}
         palette={activePalette}
+        activeSeason={activeSeason}
         weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}
         effectPreview={settings.effectPreview ?? 'auto'}
       />
