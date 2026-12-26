@@ -1,8 +1,8 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 
-export type CapyAction = 'idle' | 'happy' | 'eating' | 'yawning' | 'wave';
+export type CapyAction = 'idle' | 'happy' | 'eating' | 'yawning' | 'wave' | 'phone';
 
 interface CapybaraMascotProps {
   mood: CapybaraMood;
@@ -13,6 +13,111 @@ interface CapybaraMascotProps {
   autonomous?: boolean;
   onPet?: () => void;
   className?: string;
+}
+
+interface EyeSpec {
+  u: number;
+  v: number;
+  rx: number;
+  ry: number;
+  furColor: string;
+}
+
+interface PoseRigSpec {
+  src: string;
+  alt: string;
+  eyes?: [EyeSpec, EyeSpec];
+}
+
+// Calibrated directly from pixel grids of the user's exact original artwork (420x420)
+const POSE_RIGS: Record<CapybaraMood, PoseRigSpec> = {
+  sunny: {
+    src: './capy/capy-chill.png',
+    alt: '頂著橘子的卡比巴拉',
+    eyes: [
+      { u: 0.335, v: 0.346, rx: 0.036, ry: 0.024, furColor: '#DFB587' },
+      { u: 0.568, v: 0.358, rx: 0.038, ry: 0.025, furColor: '#DCAD7E' },
+    ],
+  },
+  rainy: {
+    src: './capy/capy-rain.png',
+    alt: '撐著藍色透明雨傘的卡比巴拉',
+    eyes: [
+      { u: 0.288, v: 0.468, rx: 0.03, ry: 0.022, furColor: '#DFB687' },
+      { u: 0.482, v: 0.476, rx: 0.034, ry: 0.024, furColor: '#DCB080' },
+    ],
+  },
+  storm: {
+    src: './capy/capy-storm.png',
+    alt: '穿著黃色雨衣的卡比巴拉',
+    eyes: [
+      { u: 0.354, v: 0.36, rx: 0.032, ry: 0.034, furColor: '#DFB688' },
+      { u: 0.578, v: 0.368, rx: 0.036, ry: 0.036, furColor: '#DCAD7E' },
+    ],
+  },
+  cold: {
+    src: './capy/capy-blanket.png',
+    alt: '裹著奶油毛毯保暖的卡比巴拉',
+    eyes: [
+      { u: 0.432, v: 0.428, rx: 0.036, ry: 0.024, furColor: '#DEB486' },
+      { u: 0.642, v: 0.428, rx: 0.036, ry: 0.024, furColor: '#DCAD7E' },
+    ],
+  },
+  hot: {
+    src: './capy/capy-phone.png',
+    alt: '靠在抱枕上滑手機的卡比巴拉',
+    eyes: [
+      { u: 0.384, v: 0.356, rx: 0.038, ry: 0.025, furColor: '#DEB587' },
+      { u: 0.606, v: 0.314, rx: 0.032, ry: 0.024, furColor: '#DCAE7F' },
+    ],
+  },
+  'cozy-home': {
+    src: './capy/capy-onsen.png',
+    alt: '在木桶裡泡溫泉的卡比巴拉',
+  },
+  'holiday-outing': {
+    src: './capy/capy-yawn.png',
+    alt: '伸大懶腰打哈欠的卡比巴拉',
+  },
+  sleepy: {
+    src: './capy/capy-sleep.png',
+    alt: '趴著睡午覺的卡比巴拉',
+  },
+  eating: {
+    src: './capy/capy-eat.png',
+    alt: '正在嚼嚼吃菜葉的卡比巴拉',
+    eyes: [
+      { u: 0.418, v: 0.352, rx: 0.036, ry: 0.024, furColor: '#DEB485' },
+      { u: 0.652, v: 0.332, rx: 0.032, ry: 0.022, furColor: '#DBAE7E' },
+    ],
+  },
+};
+
+// Global image cache so switching poses never flickers
+const imgCache = new Map<string, HTMLImageElement>();
+
+function loadCachedImage(src: string): Promise<HTMLImageElement> {
+  const existing = imgCache.get(src);
+  if (existing && existing.complete && existing.naturalWidth > 0) {
+    return Promise.resolve(existing);
+  }
+  return new Promise((resolve, reject) => {
+    const img = existing ?? new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      imgCache.set(src, img);
+      resolve(img);
+    };
+    img.onerror = reject;
+    if (!existing) img.src = src;
+  });
+}
+
+// Preload all 9 original poses quietly in background for instant transitions
+if (typeof window !== 'undefined') {
+  Object.values(POSE_RIGS).forEach((rig) => {
+    loadCachedImage(rig.src).catch(() => undefined);
+  });
 }
 
 export function resolveCapybaraMood(
@@ -43,8 +148,8 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
   const n = mascotName.trim() || '巴拉';
   const commonFeed = [
     `嚼嚼嚼…嫩嫩的葉子配橘子超好吃！謝謝你 🥬🍊`,
-    `啊嗚～（嘴巴動個不停）${n} 的元氣補滿 100% 了 ✨`,
-    `慢悠悠吃菜菜最幸福了～再摸摸我嘛 💛`,
+    `啊嗚～（嘴巴咬不停）${n} 的元氣補滿 100% 了 ✨`,
+    `慢悠悠吃菜菜最幸福了～再摸摸我頭頂嘛 💛`,
   ];
 
   switch (mood) {
@@ -129,12 +234,434 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         badge: `${n} 頂著橘子慢悠悠陪你 🍊`,
         petLines: [
           `早安呀！今天也要跟 ${n} 一樣情緒穩定、慢慢過一天 🍊`,
-          `摸摸頭好舒服～頭上的小橘子差點滾下來了 ✨`,
+          `摸摸頭好軟好舒服～頭上的小橘子差點滾下來了 ✨`,
           `班表和行事曆交給 ${n}，有紅休或節日我會提早跟你說喔！`,
         ],
         feedLines: commonFeed,
       };
   }
+}
+
+// Smooth Gaussian radial falloff for Live2D bone weights
+function gauss(u: number, v: number, cu: number, cv: number, ru: number, rv: number): number {
+  const du = (u - cu) / ru;
+  const dv = (v - cv) / rv;
+  const d2 = du * du + dv * dv;
+  if (d2 > 4.5) return 0;
+  return Math.exp(-d2 * 1.45);
+}
+
+// Apply localized Live2D bone rotation around pivot (pu, pv)
+function addPivotRot(
+  u: number,
+  v: number,
+  pu: number,
+  pv: number,
+  angle: number,
+  weight: number
+): [number, number] {
+  if (weight < 0.001 || Math.abs(angle) < 0.0001) return [0, 0];
+  const a = angle * weight;
+  const c = Math.cos(a) - 1;
+  const s = Math.sin(a);
+  const dx = u - pu;
+  const dy = v - pv;
+  return [dx * c - dy * s, dx * s + dy * c];
+}
+
+// Piecewise-affine textured triangle renderer (zero seams via slight centroid pad)
+function drawTexturedTriangle(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  sx0: number, sy0: number,
+  sx1: number, sy1: number,
+  sx2: number, sy2: number,
+  dx0: number, dy0: number,
+  dx1: number, dy1: number,
+  dx2: number, dy2: number
+) {
+  const denom = sx0 * (sy1 - sy2) + sx1 * (sy2 - sy0) + sx2 * (sy0 - sy1);
+  if (Math.abs(denom) < 1e-4) return;
+
+  // Tiny 0.55px outward pad from destination centroid prevents sub-pixel hairline seams
+  const cx = (dx0 + dx1 + dx2) / 3;
+  const cy = (dy0 + dy1 + dy2) / 3;
+  const pad = (x: number, y: number): [number, number] => {
+    const vx = x - cx;
+    const vy = y - cy;
+    const len = Math.hypot(vx, vy) || 1;
+    return [x + (vx / len) * 0.55, y + (vy / len) * 0.55];
+  };
+  const [p0x, p0y] = pad(dx0, dy0);
+  const [p1x, p1y] = pad(dx1, dy1);
+  const [p2x, p2y] = pad(dx2, dy2);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(p0x, p0y);
+  ctx.lineTo(p1x, p1y);
+  ctx.lineTo(p2x, p2y);
+  ctx.closePath();
+  ctx.clip();
+
+  const a = (dx0 * (sy1 - sy2) + dx1 * (sy2 - sy0) + dx2 * (sy0 - sy1)) / denom;
+  const b = (dy0 * (sy1 - sy2) + dy1 * (sy2 - sy0) + dy2 * (sy0 - sy1)) / denom;
+  const c = (dx0 * (sx2 - sx1) + dx1 * (sx0 - sx2) + dx2 * (sx1 - sx0)) / denom;
+  const d = (dy0 * (sx2 - sx1) + dy1 * (sx0 - sx2) + dy2 * (sx1 - sx0)) / denom;
+  const e =
+    (dx0 * (sx1 * sy2 - sx2 * sy1) + dx1 * (sx2 * sy0 - sx0 * sy2) + dx2 * (sx0 * sy1 - sx1 * sy0)) /
+    denom;
+  const f =
+    (dy0 * (sx1 * sy2 - sx2 * sy1) + dy1 * (sx2 * sy0 - sx0 * sy2) + dy2 * (sx0 * sy1 - sx1 * sy0)) /
+    denom;
+
+  ctx.transform(a, b, c, d, e, f);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
+/**
+ * Computes exact Live2D-style vertex displacement (du, dv) in normalized UV space
+ * tailored to each of the user's 9 original Capybara illustrations!
+ */
+function deformVertex(
+  u: number,
+  v: number,
+  mood: CapybaraMood,
+  t: number,
+  petWave: number, // 0..1 elastic head-pat squish impulse
+  waveBoost: number // 0..1 paw waving action boost
+): [number, number] {
+  let du = 0;
+  let dv = 0;
+
+  // Elastic head-pat squish right on top of the head when petted!
+  if (petWave > 0.005) {
+    const headU = mood === 'sleepy' ? 0.34 : 0.5;
+    const headV = mood === 'sleepy' ? 0.44 : 0.28;
+    const headPatW = gauss(u, v, headU, headV, 0.32, 0.26);
+    const bodySpreadW = gauss(u, v, 0.5, 0.58, 0.38, 0.3);
+    dv += headPatW * 0.085 * petWave;
+    du += (u - headU) * bodySpreadW * 0.14 * petWave;
+  }
+
+  switch (mood) {
+    case 'sunny': {
+      // Ground anchor: bottom stays solidly seated while upper parts move organically
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.6));
+
+      // 1. Head gentle sway & curious nod
+      const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.54, Math.sin(t * 1.9) * 0.085, gauss(u, v, 0.48, 0.32, 0.34, 0.26));
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.4) * 0.014 * upper;
+
+      // 2. Chubby belly breathing expansion
+      const bellyW = gauss(u, v, 0.42, 0.68, 0.26, 0.2);
+      const breath = Math.sin(t * 2.4);
+      du += (u - 0.42) * bellyW * 0.055 * breath;
+      dv += (v - 0.68) * bellyW * 0.04 * breath;
+
+      // 3. Tangerine independent balance wobble on head! (214, 62) -> (0.51, 0.15)
+      const yuzuW = gauss(u, v, 0.51, 0.14, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.51, 0.22, Math.sin(t * 1.9 - 0.45) * 0.22 + Math.sin(t * 5.2) * 0.14 * petWave, yuzuW);
+      du += ydu;
+      dv += ydv - Math.abs(Math.sin(t * 2.4)) * 0.01 * yuzuW;
+
+      // 4. Independent Ear flicks! Left (0.36, 0.22), Right (0.67, 0.24)
+      const earCycle = Math.pow(Math.max(0, Math.sin(t * 1.6)), 10);
+      const [eldu, eldv] = addPivotRot(u, v, 0.39, 0.25, -0.34 * earCycle, gauss(u, v, 0.36, 0.21, 0.075, 0.075));
+      const [erdu, erdv] = addPivotRot(u, v, 0.63, 0.26, 0.34 * earCycle, gauss(u, v, 0.67, 0.24, 0.08, 0.08));
+      du += eldu + erdu;
+      dv += eldv + erdv;
+
+      // 5. Left & Right Paws actively patting tummy / waving! (0.30, 0.62) & (0.49, 0.63)
+      const pawAmp = 0.22 + waveBoost * 0.52;
+      const pawFreq = waveBoost > 0.1 ? 9.5 : 3.2;
+      const [pldu, pldv] = addPivotRot(u, v, 0.27, 0.54, Math.sin(t * pawFreq) * pawAmp, gauss(u, v, 0.31, 0.62, 0.1, 0.095));
+      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.57, Math.sin(t * pawFreq + 0.9) * pawAmp, gauss(u, v, 0.49, 0.63, 0.11, 0.095));
+      du += pldu + prdu;
+      dv += pldv + prdv - waveBoost * 0.032 * (gauss(u, v, 0.31, 0.62, 0.1, 0.1) + gauss(u, v, 0.49, 0.63, 0.11, 0.1));
+
+      // 6. Left & Right Back Feet cute alternating toe kicks! (0.15, 0.82) & (0.48, 0.85)
+      const kickL = Math.pow(Math.max(0, Math.sin(t * 2.1)), 4);
+      const kickR = Math.pow(Math.max(0, Math.sin(t * 2.1 + Math.PI)), 4);
+      const [fldu, fldv] = addPivotRot(u, v, 0.22, 0.81, -0.26 * kickL, gauss(u, v, 0.15, 0.82, 0.1, 0.09));
+      const [frdu, frdv] = addPivotRot(u, v, 0.53, 0.82, 0.24 * kickR, gauss(u, v, 0.48, 0.85, 0.09, 0.09));
+      du += fldu + frdu;
+      dv += fldv + frdv;
+
+      // 7. Drawn Star (0.20, 0.28), Bubbles (0.87, 0.35), zZZ (0.76, 0.11) floating!
+      const starW = gauss(u, v, 0.2, 0.28, 0.08, 0.08);
+      const [sdu, sdv] = addPivotRot(u, v, 0.2, 0.28, Math.sin(t * 2.6) * 0.28, starW);
+      du += sdu;
+      dv += sdv + Math.sin(t * 2.6) * 0.02 * starW;
+      dv += Math.sin(t * 2.2) * 0.026 * gauss(u, v, 0.86, 0.35, 0.11, 0.13);
+      const zzzW = gauss(u, v, 0.76, 0.11, 0.13, 0.1);
+      du += Math.sin(t * 2.0) * 0.018 * zzzW;
+      dv -= ((Math.sin(t * 2.0) + 1) * 0.018) * zzzW;
+      break;
+    }
+
+    case 'holiday-outing': {
+      // capy-yawn.png — REAL BIG STRETCH & YAWN ANIMATION!
+      const stretch = 0.5 + 0.5 * Math.sin(t * 2.1 - Math.PI / 2); // 0 -> 1 -> 0 smooth stretch cycle
+      const quiver = stretch > 0.72 ? Math.sin(t * 24) * 0.008 * (stretch - 0.72) : 0;
+
+      // Left raised arm (0.32, 0.48) pulls OUT-LEFT & UP!
+      const armLW = gauss(u, v, 0.32, 0.48, 0.13, 0.14);
+      const [aldu, aldv] = addPivotRot(u, v, 0.42, 0.56, 0.22 * stretch + quiver * 8, armLW);
+      du += aldu - 0.024 * stretch * armLW;
+      dv += aldv - 0.036 * stretch * armLW;
+
+      // Right raised arm (0.83, 0.51) pulls OUT-RIGHT & UP!
+      const armRW = gauss(u, v, 0.83, 0.51, 0.14, 0.14);
+      const [ardu, ardv] = addPivotRot(u, v, 0.72, 0.58, -0.22 * stretch - quiver * 8, armRW);
+      du += ardu + 0.026 * stretch * armRW;
+      dv += ardv - 0.036 * stretch * armRW;
+
+      // Yawning Mouth (0.51, 0.49) actually opens WIDER during peak yawn!
+      const mouthW = gauss(u, v, 0.51, 0.49, 0.085, 0.095);
+      dv += (v - 0.49) * mouthW * 0.34 * stretch;
+      du += (u - 0.51) * mouthW * 0.18 * stretch;
+
+      // Chest/head rises smoothly during big inhale while bottom stays planted
+      const chestW = Math.max(0, 1 - Math.pow(Math.max(0, v / 0.86), 2));
+      dv -= 0.034 * stretch * chestW;
+
+      // Tangerine (0.61, 0.22) bounces slightly on top
+      const yuzuW = gauss(u, v, 0.61, 0.22, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.61, 0.28, Math.sin(t * 2.1) * 0.16, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Feet kick happily
+      const footLW = gauss(u, v, 0.27, 0.82, 0.09, 0.09);
+      const [fldu, fldv] = addPivotRot(u, v, 0.34, 0.82, -0.18 * stretch, footLW);
+      du += fldu;
+      dv += fldv;
+
+      // Floating zZ (0.32, 0.27)
+      const zW = gauss(u, v, 0.32, 0.27, 0.1, 0.11);
+      dv -= stretch * 0.028 * zW;
+      break;
+    }
+
+    case 'eating': {
+      // capy-eat.png — REAL JAW CHEWING & LEAF LIFTING ANIMATION!
+      const chew = Math.sin(t * 11.5); // crisp lively chewing rhythm!
+      const chewAbs = Math.max(0, chew);
+
+      // Mouth & chubby chewing cheeks (0.58, 0.44) actively munch open/closed!
+      const jawW = gauss(u, v, 0.58, 0.44, 0.13, 0.11);
+      du += (u - 0.58) * jawW * 0.14 * chew;
+      dv += (v - 0.44) * jawW * 0.18 * (-chew) + 0.012 * chewAbs * jawW;
+
+      // Hand holding green leaf (0.68, 0.56) lifts leaf rhythmically up to mouth!
+      const leafPawW = gauss(u, v, 0.68, 0.55, 0.14, 0.14);
+      const [lpdu, lpdv] = addPivotRot(u, v, 0.74, 0.64, -0.18 * chewAbs, leafPawW);
+      du += lpdu - 0.018 * chewAbs * leafPawW;
+      dv += lpdv - 0.03 * chewAbs * leafPawW;
+
+      // Head nods happily with each bite
+      const headW = gauss(u, v, 0.48, 0.32, 0.32, 0.24);
+      const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.52, Math.sin(t * 5.75) * 0.055, headW);
+      du += hdu;
+      dv += hdv + 0.01 * chewAbs * headW;
+
+      // Tangerine (0.46, 0.15) bounces with each bite!
+      const yuzuW = gauss(u, v, 0.46, 0.14, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.46, 0.22, Math.sin(t * 5.75 - 0.4) * 0.18, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Left paw & feet happy rhythm!
+      const [pldu, pldv] = addPivotRot(u, v, 0.42, 0.62, Math.sin(t * 5.75) * 0.18, gauss(u, v, 0.46, 0.68, 0.1, 0.09));
+      const [frdu, frdv] = addPivotRot(u, v, 0.75, 0.82, Math.sin(t * 4.5) * 0.18, gauss(u, v, 0.81, 0.81, 0.1, 0.09));
+      du += pldu + frdu;
+      dv += pldv + frdv;
+
+      // Bubbles floating up (0.78, 0.24)
+      dv -= (Math.sin(t * 2.8) + 1) * 0.016 * gauss(u, v, 0.78, 0.24, 0.11, 0.14);
+      break;
+    }
+
+    case 'cozy-home': {
+      // capy-onsen.png — TUB STAYS 100% STILL WHILE CAPYBARA BOBS INSIDE THE HOT SPRING!
+      // Tub starts around v >= 0.46; Capybara head & shoulders live in v < 0.49, u in [0.33..0.79]
+      const inTubMask = Math.max(0, Math.min(1, (0.50 - v) / 0.14)) * gauss(u, v, 0.56, 0.3, 0.34, 0.34);
+      const bob = Math.sin(t * 2.2);
+      const [bdu, bdv] = addPivotRot(u, v, 0.56, 0.5, Math.sin(t * 1.4) * 0.065, inTubMask);
+      du += bdu;
+      dv += bdv + bob * 0.024 * inTubMask;
+
+      // Tangerine (0.57, 0.14) bobs softly out of phase
+      const yuzuW = gauss(u, v, 0.57, 0.14, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.57, 0.21, Math.sin(t * 1.4 - 0.5) * 0.18, yuzuW);
+      du += ydu;
+      dv += ydv + Math.sin(t * 2.2 - 0.4) * 0.012 * yuzuW;
+
+      // Water surface gentle shimmer right inside tub rim (v ~ 0.48..0.58)
+      const waterW = gauss(u, v, 0.54, 0.52, 0.32, 0.055);
+      du += Math.sin(t * 3.0 + u * 12) * 0.009 * waterW;
+
+      // Drawn Steam curves (0.28, 0.28) & (0.82, 0.34) wave smoothly upward!
+      const steamLW = gauss(u, v, 0.28, 0.28, 0.1, 0.16);
+      const steamRW = gauss(u, v, 0.82, 0.34, 0.08, 0.14);
+      du += Math.sin(t * 3.2 + v * 16) * 0.014 * (steamLW + steamRW);
+      dv -= ((Math.sin(t * 2.2) + 1) * 0.012) * (steamLW + steamRW);
+      break;
+    }
+
+    case 'hot': {
+      // capy-phone.png — PILLOW STAYS ANCHORED WHILE CAPYBARA READS & TAPS PHONE!
+      // Pillow is left side u < 0.26, v > 0.45
+      const notPillow = 1 - gauss(u, v, 0.16, 0.68, 0.15, 0.22);
+
+      // Head nods gently reading the screen
+      const headW = gauss(u, v, 0.48, 0.32, 0.3, 0.24) * notPillow;
+      const [hdu, hdv] = addPivotRot(u, v, 0.46, 0.5, Math.sin(t * 2.1) * 0.07, headW);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.8) * 0.012 * headW;
+
+      // Phone + Paws tapping gently (0.66, 0.54)
+      const phoneW = gauss(u, v, 0.66, 0.54, 0.16, 0.16);
+      const tap = Math.pow(Math.max(0, Math.sin(t * 5.0)), 6);
+      dv -= tap * 0.016 * phoneW;
+      du += Math.sin(t * 2.5) * 0.01 * phoneW;
+
+      // Tangerine (0.40, 0.15) balance
+      const yuzuW = gauss(u, v, 0.40, 0.15, 0.13, 0.11);
+      const [ydu, ydv] = addPivotRot(u, v, 0.40, 0.22, Math.sin(t * 2.1 - 0.5) * 0.16, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Right foot wiggling leisurely (0.86, 0.78)
+      const footW = gauss(u, v, 0.86, 0.78, 0.11, 0.1);
+      const [fdu, fdv] = addPivotRot(u, v, 0.78, 0.78, Math.sin(t * 3.0) * 0.2, footW);
+      du += fdu;
+      dv += fdv;
+
+      // Sparkling stars (0.78, 0.2)
+      const starW = gauss(u, v, 0.78, 0.2, 0.14, 0.12);
+      dv += Math.sin(t * 3.4) * 0.018 * starW;
+      break;
+    }
+
+    case 'cold': {
+      // capy-blanket.png — BOTTOM HEM GROUNDED, SNUGGLY SHOULDER SWAY + SHIVER!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.8));
+      const snuggle = Math.sin(t * 2.2) * 0.085;
+      // Cute subtle cozy cold shiver every few seconds
+      const shiverBurst = Math.pow(Math.max(0, Math.sin(t * 1.1)), 12);
+      const shiver = Math.sin(t * 36) * 0.014 * shiverBurst;
+
+      const [sdu, sdv] = addPivotRot(u, v, 0.54, 0.82, snuggle, upper);
+      du += sdu + shiver * upper;
+      dv += sdv + Math.sin(t * 2.8) * 0.012 * upper;
+
+      // Ears & Tangerine follow-through
+      const yuzuW = gauss(u, v, 0.54, 0.2, 0.13, 0.11);
+      const [ydu, ydv] = addPivotRot(u, v, 0.54, 0.27, Math.sin(t * 2.2 - 0.4) * 0.18, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Twinkling stars left (0.21, 0.4) & right (0.80, 0.25)
+      dv += Math.sin(t * 3.2) * 0.016 * (gauss(u, v, 0.21, 0.4, 0.1, 0.1) + gauss(u, v, 0.8, 0.25, 0.1, 0.1));
+      break;
+    }
+
+    case 'sleepy': {
+      // capy-sleep.png — BELLY FLAT ON GROUND, BACK & TANGERINE DEEP SLEEP BREATHING!
+      // Bottom contact line is around v = 0.68
+      const aboveFloor = Math.max(0, Math.min(1, (0.68 - v) / 0.42));
+      const sleepBreath = Math.sin(t * 1.9);
+
+      // Back loaf rises & falls deeply (0.58, 0.44)
+      const backW = gauss(u, v, 0.58, 0.44, 0.32, 0.22) * aboveFloor;
+      dv -= sleepBreath * 0.036 * backW;
+      du += (u - 0.55) * sleepBreath * 0.02 * backW;
+
+      // Head & Tangerine (0.32, 0.30) gently bob with breath
+      const headW = gauss(u, v, 0.32, 0.42, 0.24, 0.24) * aboveFloor;
+      dv -= sleepBreath * 0.022 * headW;
+      const yuzuW = gauss(u, v, 0.32, 0.3, 0.12, 0.11);
+      const [ydu, ydv] = addPivotRot(u, v, 0.32, 0.37, Math.sin(t * 1.9 - 0.5) * 0.14, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Dream ear twitch (0.47, 0.36)
+      const dreamTwitch = Math.pow(Math.max(0, Math.sin(t * 1.3)), 14);
+      const [edu, edv] = addPivotRot(u, v, 0.44, 0.39, 0.3 * dreamTwitch, gauss(u, v, 0.47, 0.36, 0.07, 0.07));
+      du += edu;
+      dv += edv;
+
+      // Floating zZZ (0.54, 0.16)
+      const zW = gauss(u, v, 0.54, 0.16, 0.14, 0.12);
+      du += Math.sin(t * 1.9) * 0.018 * zW;
+      dv -= ((Math.sin(t * 1.9) + 1) * 0.022) * zW;
+      break;
+    }
+
+    case 'rainy': {
+      // capy-rain.png — UMBRELLA TILTS AGAINST RAIN WHILE CAPYBARA BREATHES & PATS BELLY!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.18) / 0.72), 1.7));
+      const tilt = Math.sin(t * 2.1) * 0.08;
+
+      // Umbrella canopy tilts gently around hand grip (0.46, 0.66)
+      const umbW = gauss(u, v, 0.52, 0.24, 0.42, 0.26);
+      const [udu, udv] = addPivotRot(u, v, 0.46, 0.66, tilt, umbW);
+      du += udu;
+      dv += udv;
+
+      // Capybara head & breathing
+      const bodyW = gauss(u, v, 0.42, 0.54, 0.26, 0.28) * upper;
+      dv += Math.sin(t * 2.5) * 0.014 * bodyW;
+
+      // Left paw wave / pat (0.26, 0.68)
+      const [pldu, pldv] = addPivotRot(u, v, 0.24, 0.6, Math.sin(t * 3.4) * (0.18 + waveBoost * 0.4), gauss(u, v, 0.26, 0.68, 0.09, 0.09));
+      du += pldu;
+      dv += pldv;
+
+      // Left foot wiggle (0.14, 0.85)
+      const [fldu, fldv] = addPivotRot(u, v, 0.2, 0.85, Math.sin(t * 2.4) * 0.18, gauss(u, v, 0.14, 0.85, 0.09, 0.09));
+      du += fldu;
+      dv += fldv;
+
+      // Drawn raindrops bobbing down
+      dv += Math.sin(t * 4.5) * 0.022 * (gauss(u, v, 0.18, 0.38, 0.06, 0.07) + gauss(u, v, 0.72, 0.52, 0.06, 0.07));
+      break;
+    }
+
+    case 'storm': {
+      // capy-storm.png — BRAVE RAINCOAT SHIVER + WAVING SLEEVES + LIGHTNING FLASH!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.14) / 0.76), 1.8));
+      const shiverBurst = Math.pow(Math.max(0, Math.sin(t * 1.4)), 8);
+      const shiver = Math.sin(t * 32) * 0.013 * shiverBurst;
+
+      const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.64, Math.sin(t * 2.3) * 0.065, upper);
+      du += hdu + shiver * upper;
+      dv += hdv + Math.sin(t * 2.8) * 0.015 * upper;
+
+      // Raincoat sleeves & paws (0.33, 0.66) & (0.50, 0.68)
+      const [pldu, pldv] = addPivotRot(u, v, 0.3, 0.58, Math.sin(t * 4.2) * (0.2 + waveBoost * 0.4), gauss(u, v, 0.33, 0.66, 0.1, 0.1));
+      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.6, Math.sin(t * 4.2 + 0.8) * (0.2 + waveBoost * 0.4), gauss(u, v, 0.5, 0.68, 0.1, 0.1));
+      du += pldu + prdu;
+      dv += pldv + prdv;
+
+      // Tangerine bounce on top of hood (0.51, 0.14)
+      const yuzuW = gauss(u, v, 0.51, 0.14, 0.13, 0.11);
+      const [ydu, ydv] = addPivotRot(u, v, 0.51, 0.22, Math.sin(t * 2.3 - 0.4) * 0.2, yuzuW);
+      du += ydu;
+      dv += ydv;
+
+      // Drawn Lightning bolts pulsing! (0.16, 0.52) & (0.84, 0.26)
+      const boltW = gauss(u, v, 0.16, 0.52, 0.09, 0.11) + gauss(u, v, 0.84, 0.26, 0.09, 0.11);
+      dv += Math.sin(t * 7.0) * 0.016 * boltW;
+      break;
+    }
+  }
+
+  return [du, dv];
 }
 
 export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
@@ -147,134 +674,86 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
   onPet,
   className = '',
 }) => {
-  const uid = useId().replace(/:/g, '');
-  const [blinking, setBlinking] = useState(false);
-  const [chewOpen, setChewOpen] = useState(false);
-  const [yawnPhase, setYawnPhase] = useState<0 | 1 | 2>(0); // 0=none, 1=stretching/wide, 2=settling
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [activeAction, setActiveAction] = useState<CapyAction>('idle');
-  const [autoBehavior, setAutoBehavior] = useState<'none' | 'wave' | 'yawn' | 'chew'>('none');
+  const [autoMoodOverride, setAutoMoodOverride] = useState<CapybaraMood | null>(null);
   const [particles, setParticles] = useState<Array<{ id: number; glyph: string; left: number }>>([]);
 
-  // 1. Natural live eye blinking
+  // Animation impulse refs (updated smoothly inside requestAnimationFrame without re-rendering React!)
+  const petImpulseRef = useRef(0);
+  const waveImpulseRef = useRef(0);
+  const happyEyesUntilRef = useRef(0);
+  const blinkStateRef = useRef({ nextBlink: performance.now() + 2000, blinkEnd: 0 });
+
+  // Autonomous real acting cycle on Home stage (smoothly acts out real poses from your illustrations!)
   useEffect(() => {
+    if (!autonomous) return;
     let t1 = 0;
     let t2 = 0;
-    const loop = () => {
+    const sequence: Array<'wave' | 'holiday-outing' | 'hot' | 'eating'> = [
+      'wave',
+      'holiday-outing',
+      'wave',
+      'hot',
+      'eating',
+    ];
+    let step = 0;
+
+    const nextAct = () => {
       t1 = window.setTimeout(() => {
-        setBlinking(true);
-        t2 = window.setTimeout(() => {
-          setBlinking(false);
-          loop();
-        }, 160);
-      }, 2400 + Math.random() * 2200);
+        // Only run autonomous skits when resting on default sunny/chill mood
+        if (mood === 'sunny') {
+          const pick = sequence[step % sequence.length];
+          step += 1;
+          if (pick === 'wave') {
+            waveImpulseRef.current = 1;
+            t2 = window.setTimeout(nextAct, 2400);
+          } else {
+            setAutoMoodOverride(pick);
+            t2 = window.setTimeout(() => {
+              setAutoMoodOverride(null);
+              nextAct();
+            }, 3400);
+          }
+        } else {
+          nextAct();
+        }
+      }, 6200);
     };
-    loop();
+
+    nextAct();
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, []);
-
-  // 2. Autonomous living behavior cycle on main stage (periodically waves, yawns, or nibbles on its own!)
-  useEffect(() => {
-    if (!autonomous) return;
-    let timer = 0;
-    let resetTimer = 0;
-    const behaviors: Array<'wave' | 'yawn' | 'chew'> = ['wave', 'yawn', 'wave', 'chew'];
-    let idx = 0;
-
-    const scheduleNext = () => {
-      timer = window.setTimeout(() => {
-        // Only perform autonomous action when seated & not busy
-        if (mood !== 'sleepy' && mood !== 'cozy-home' && mood !== 'cold') {
-          const next = behaviors[idx % behaviors.length];
-          idx += 1;
-          setAutoBehavior(next);
-          resetTimer = window.setTimeout(() => {
-            setAutoBehavior('none');
-            scheduleNext();
-          }, next === 'yawn' ? 2800 : next === 'chew' ? 3000 : 2100);
-        } else {
-          scheduleNext();
-        }
-      }, 5200);
-    };
-
-    scheduleNext();
-    return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(resetTimer);
-    };
   }, [autonomous, mood]);
 
-  // 3. Respond to user-triggered actions (Pet / Feed Leaf / Stretch Yawn)
+  // Respond to user action triggers
   useEffect(() => {
     if (!actionNonce || action === 'idle') return;
-    setAutoBehavior('none');
+    setAutoMoodOverride(null);
     setActiveAction(action);
 
-    if (action === 'eating') spawnBurst(['🥬', '✨', '🍊']);
-    else if (action === 'yawning') spawnBurst(['zZ', '✨', '☁️']);
-    else spawnBurst(['♥', '✨', '🍊']);
+    if (action === 'happy') {
+      petImpulseRef.current = 1;
+      happyEyesUntilRef.current = performance.now() + 1800;
+      spawnBurst(['♥', '✨', '🍊']);
+    } else if (action === 'wave') {
+      waveImpulseRef.current = 1;
+      happyEyesUntilRef.current = performance.now() + 1700;
+      spawnBurst(['🐾', '✨', '♥']);
+    } else if (action === 'eating') {
+      spawnBurst(['🥬', '✨', '🍊']);
+    } else if (action === 'yawning') {
+      spawnBurst(['zZ', '✨', '☁️']);
+    } else if (action === 'phone') {
+      spawnBurst(['📱', '✨', '🍊']);
+    }
 
-    const dur = action === 'eating' ? 3400 : action === 'yawning' ? 2900 : 1800;
-    const t = window.setTimeout(() => setActiveAction('idle'), dur);
-    return () => window.clearTimeout(t);
+    const dur = action === 'eating' || action === 'yawning' || action === 'phone' ? 3500 : 1800;
+    const timer = window.setTimeout(() => setActiveAction('idle'), dur);
+    return () => window.clearTimeout(timer);
   }, [actionNonce, action]);
-
-  const effectiveAction: CapyAction =
-    activeAction !== 'idle'
-      ? activeAction
-      : autoBehavior === 'yawn'
-        ? 'yawning'
-        : autoBehavior === 'chew'
-          ? 'eating'
-          : autoBehavior === 'wave'
-            ? 'wave'
-            : action;
-
-  const isEating = effectiveAction === 'eating' || mood === 'eating';
-  const isYawning = effectiveAction === 'yawning' || mood === 'holiday-outing';
-  const isHappy = effectiveAction === 'happy';
-  const isWaving = effectiveAction === 'wave' || isHappy;
-
-  // 4. Real rhythmic chewing jaw open/close toggle (230ms cadence!)
-  useEffect(() => {
-    if (!isEating) {
-      setChewOpen(false);
-      return;
-    }
-    const id = window.setInterval(() => setChewOpen((v) => !v), 230);
-    return () => window.clearInterval(id);
-  }, [isEating]);
-
-  // 5. Real multi-stage yawning cycle (stretch wide -> hold -> relax!)
-  useEffect(() => {
-    if (!isYawning) {
-      setYawnPhase(0);
-      return;
-    }
-    let alive = true;
-    const runCycle = () => {
-      if (!alive) return;
-      setYawnPhase(1);
-      window.setTimeout(() => {
-        if (!alive) return;
-        setYawnPhase(2);
-        window.setTimeout(() => {
-          if (!alive) return;
-          setYawnPhase(0);
-        }, 700);
-      }, 1550);
-    };
-    runCycle();
-    // If mood itself is holiday-outing, gently repeat yawn every 4.2s
-    const interval = mood === 'holiday-outing' ? window.setInterval(runCycle, 4200) : 0;
-    return () => {
-      alive = false;
-      if (interval) window.clearInterval(interval);
-    };
-  }, [isYawning, mood, actionNonce]);
 
   const spawnBurst = (glyphs: string[]) => {
     const batch = glyphs.map((glyph, idx) => ({
@@ -290,27 +769,244 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
   const handleClick = () => {
     if (!interactive) return;
-    setAutoBehavior('none');
-    setActiveAction('happy');
+    petImpulseRef.current = 1;
+    waveImpulseRef.current = 0.7;
+    happyEyesUntilRef.current = performance.now() + 1800;
     spawnBurst(['♥', '✨', '🍊']);
-    window.setTimeout(() => setActiveAction('idle'), 1700);
     onPet?.();
   };
 
-  const ink = '#5E3A26';
-  const isSploot = mood === 'sleepy' && effectiveAction === 'idle';
-  const isOnsen = mood === 'cozy-home' && effectiveAction !== 'eating' && effectiveAction !== 'yawning';
-  const isBlanket = mood === 'cold' && effectiveAction !== 'eating' && effectiveAction !== 'yawning';
-  const isPhone = mood === 'hot' && effectiveAction === 'idle';
-  const isRain = mood === 'rainy' && effectiveAction !== 'eating' && effectiveAction !== 'yawning';
-  const isStorm = mood === 'storm' && effectiveAction !== 'eating' && effectiveAction !== 'yawning';
-  const wideYawn = yawnPhase === 1;
+  const displayMood: CapybaraMood =
+    activeAction === 'eating'
+      ? 'eating'
+      : activeAction === 'yawning'
+        ? 'holiday-outing'
+        : activeAction === 'phone'
+          ? 'hot'
+          : activeAction === 'wave' && (mood === 'sleepy' || mood === 'cozy-home' || mood === 'cold')
+            ? 'sunny'
+            : autoMoodOverride ?? mood;
+
+  const rig = POSE_RIGS[displayMood] || POSE_RIGS.sunny;
+
+  // 60fps Live2D Canvas Mesh Deformation Loop on the EXACT Original Illustration!
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let cancelled = false;
+    let rafId = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+
+    // Use 12x12 mesh for main stage (>=100px) and lighter 8x8 mesh for mini badges/gallery
+    const gridN = size >= 100 ? 12 : 8;
+    const startMs = performance.now();
+
+    // Dynamic ambient particle states (crumbs, raindrops, steam wisps)
+    const fxDrops = Array.from({ length: 7 }, (_, i) => ({
+      u: 0.14 + (i / 6) * 0.74,
+      phase: i * 0.37,
+    }));
+
+    loadCachedImage(rig.src)
+      .then((img) => {
+        if (cancelled) return;
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+
+        const vx = new Float32Array((gridN + 1) * (gridN + 1));
+        const vy = new Float32Array((gridN + 1) * (gridN + 1));
+
+        const render = (now: number) => {
+          if (cancelled) return;
+          const t = (now - startMs) / 1000;
+
+          // Smooth elastic decay for pet & wave impulses
+          petImpulseRef.current *= 0.955;
+          if (petImpulseRef.current < 0.004) petImpulseRef.current = 0;
+          waveImpulseRef.current *= 0.982;
+          if (waveImpulseRef.current < 0.004) waveImpulseRef.current = 0;
+
+          // Natural blinking timer
+          const bs = blinkStateRef.current;
+          if (now >= bs.nextBlink) {
+            bs.blinkEnd = now + 165;
+            bs.nextBlink = now + 2600 + Math.random() * 2400;
+          }
+          const isBlinking = now < bs.blinkEnd;
+          const isHappyEyes = now < happyEyesUntilRef.current;
+
+          const petWave = petImpulseRef.current * Math.sin((1 - petImpulseRef.current) * Math.PI * 2.5 + 0.6);
+
+          // Compute all deformed mesh vertices
+          const pad = size * 0.04;
+          const drawSize = size - pad * 2;
+          for (let j = 0; j <= gridN; j++) {
+            const v = j / gridN;
+            for (let i = 0; i <= gridN; i++) {
+              const u = i / gridN;
+              const [du, dv] = deformVertex(u, v, displayMood, t, Math.max(0, petWave), waveImpulseRef.current);
+              const idx = j * (gridN + 1) + i;
+              vx[idx] = pad + (u + du) * drawSize;
+              vy[idx] = pad + (v + dv) * drawSize;
+            }
+          }
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, size, size);
+
+          // Draw 2*gridN*gridN Live2D deformed textured triangles from the EXACT original artwork!
+          for (let j = 0; j < gridN; j++) {
+            const sy0 = (j / gridN) * ih;
+            const sy1 = ((j + 1) / gridN) * ih;
+            for (let i = 0; i < gridN; i++) {
+              const sx0 = (i / gridN) * iw;
+              const sx1 = ((i + 1) / gridN) * iw;
+
+              const i00 = j * (gridN + 1) + i;
+              const i10 = i00 + 1;
+              const i01 = i00 + (gridN + 1);
+              const i11 = i01 + 1;
+
+              drawTexturedTriangle(
+                ctx,
+                img,
+                sx0, sy0, sx1, sy0, sx0, sy1,
+                vx[i00], vy[i00], vx[i10], vy[i10], vx[i01], vy[i01]
+              );
+              drawTexturedTriangle(
+                ctx,
+                img,
+                sx1, sy0, sx1, sy1, sx0, sy1,
+                vx[i10], vy[i10], vx[i11], vy[i11], vx[i01], vy[i01]
+              );
+            }
+          }
+
+          // ===== Live Seamless Animated Eyelids Over the EXACT Original Eyes! =====
+          if (rig.eyes && (isBlinking || isHappyEyes)) {
+            for (const eye of rig.eyes) {
+              const [edu, edv] = deformVertex(
+                eye.u,
+                eye.v,
+                displayMood,
+                t,
+                Math.max(0, petWave),
+                waveImpulseRef.current
+              );
+              const ex = pad + (eye.u + edu) * drawSize;
+              const ey = pad + (eye.v + edv) * drawSize;
+              const erx = eye.rx * drawSize;
+              const ery = eye.ry * drawSize;
+
+              // Feathered fur-matched eyelid patch seamlessly hides open eye underneath
+              const grad = ctx.createRadialGradient(ex, ey, erx * 0.35, ex, ey, erx * 1.45);
+              grad.addColorStop(0, eye.furColor);
+              grad.addColorStop(0.76, eye.furColor);
+              grad.addColorStop(1, 'rgba(222, 180, 134, 0)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.ellipse(ex, ey, erx * 1.45, ery * 1.45, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Crisp hand-drawn closed/happy eyelid line matching #5E3A26 ink
+              ctx.strokeStyle = '#5E3A26';
+              ctx.lineWidth = Math.max(1.8, size * 0.017);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              if (isHappyEyes) {
+                // Joyful smiling arc ⌒
+                ctx.moveTo(ex - erx * 0.9, ey + ery * 0.15);
+                ctx.quadraticCurveTo(ex, ey - ery * 0.85, ex + erx * 0.9, ey + ery * 0.15);
+              } else {
+                // Soft peaceful blink curve ◡
+                ctx.moveTo(ex - erx * 0.85, ey - ery * 0.1);
+                ctx.quadraticCurveTo(ex, ey + ery * 0.55, ex + erx * 0.85, ey - ery * 0.1);
+              }
+              ctx.stroke();
+            }
+          }
+
+          // ===== Live Animated Scene Overlays (Crumbs / Rain Splash / Steam / Phone Glow) =====
+          if (displayMood === 'eating') {
+            // Live falling green leaf crumbs from his munching mouth!
+            ctx.fillStyle = '#76B55E';
+            ctx.strokeStyle = '#5E3A26';
+            ctx.lineWidth = 1.2;
+            for (let k = 0; k < 3; k++) {
+              const prog = ((t * 1.5 + k * 0.34) % 1);
+              const cx = pad + (0.56 + (k - 1) * 0.055 + Math.sin(prog * 5 + k) * 0.015) * drawSize;
+              const cy = pad + (0.49 + prog * 0.19) * drawSize;
+              ctx.globalAlpha = prog < 0.2 ? prog * 5 : 1 - prog;
+              ctx.beginPath();
+              ctx.arc(cx, cy, Math.max(1.8, size * 0.015), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          } else if (displayMood === 'rainy') {
+            // Animated raindrops cascading down & splashing off the umbrella!
+            ctx.strokeStyle = 'rgba(116, 182, 238, 0.85)';
+            ctx.lineWidth = Math.max(1.4, size * 0.011);
+            ctx.lineCap = 'round';
+            for (const d of fxDrops) {
+              const prog = (t * 1.15 + d.phase) % 1;
+              const rx = pad + (d.u - prog * 0.05) * drawSize;
+              const ry = pad + (0.04 + prog * 0.62) * drawSize;
+              ctx.globalAlpha = prog < 0.15 ? prog * 6 : prog > 0.8 ? (1 - prog) * 5 : 0.82;
+              ctx.beginPath();
+              ctx.moveTo(rx, ry);
+              ctx.lineTo(rx - 1.5, ry + size * 0.045);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          } else if (displayMood === 'cozy-home') {
+            // Soft rising translucent steam wisps above hot spring!
+            ctx.strokeStyle = 'rgba(255, 252, 244, 0.72)';
+            ctx.lineWidth = Math.max(1.6, size * 0.013);
+            ctx.lineCap = 'round';
+            for (let k = 0; k < 3; k++) {
+              const prog = (t * 0.45 + k * 0.33) % 1;
+              const sx = pad + (0.26 + k * 0.28 + Math.sin(prog * 6 + k) * 0.025) * drawSize;
+              const sy = pad + (0.42 - prog * 0.3) * drawSize;
+              ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.7;
+              ctx.beginPath();
+              ctx.moveTo(sx, sy + size * 0.05);
+              ctx.quadraticCurveTo(sx - 4, sy + size * 0.025, sx, sy);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          } else if (displayMood === 'storm') {
+            // Subtle warm lightning glint glow around the yellow raincoat
+            const flash = Math.pow(Math.max(0, Math.sin(t * 2.2)), 16);
+            if (flash > 0.05) {
+              ctx.fillStyle = `rgba(255, 240, 166, ${flash * 0.28})`;
+              ctx.beginPath();
+              ctx.arc(size * 0.5, size * 0.48, size * 0.42, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          rafId = requestAnimationFrame(render);
+        };
+
+        rafId = requestAnimationFrame(render);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [displayMood, rig.src, size]);
 
   return (
     <div
-      className={`capy-wrap ${interactive ? 'capy-wrap--interactive' : ''} ${
-        isHappy ? 'capy-wrap--jump' : ''
-      } ${className}`}
+      className={`capy-wrap ${interactive ? 'capy-wrap--interactive' : ''} ${className}`}
       style={{ width: size, height: size }}
       onClick={handleClick}
       role={interactive ? 'button' : undefined}
@@ -325,10 +1021,10 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             }
           : undefined
       }
-      aria-label={interactive ? '摸摸卡比巴拉小精靈' : undefined}
-      title={interactive ? '點一下跟巴拉互動 🍊' : undefined}
+      aria-label={interactive ? `互動：${rig.alt}` : rig.alt}
+      title={interactive ? '點一下摸摸巴拉的頭 🍊' : rig.alt}
     >
-      {/* Floating heart / leaf / sparkle burst */}
+      {/* Interactive pop burst */}
       {particles.map((p, idx) => (
         <span
           key={p.id}
@@ -340,696 +1036,15 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         </span>
       ))}
 
-      <svg
-        viewBox="0 0 260 260"
-        width={size}
-        height={size}
-        className="capy-rig-svg"
-        aria-hidden="true"
-      >
-        <defs>
-          {/* Exact warm sandy-caramel watercolor fur gradient from reference */}
-          <linearGradient id={`${uid}-fur`} x1="15%" y1="0%" x2="88%" y2="100%">
-            <stop offset="0%" stopColor="#E6BE91" />
-            <stop offset="56%" stopColor="#DAB081" />
-            <stop offset="100%" stopColor="#C99667" />
-          </linearGradient>
-          <radialGradient id={`${uid}-belly`} cx="48%" cy="50%" r="54%">
-            <stop offset="0%" stopColor="#F8E8CB" stopOpacity="0.95" />
-            <stop offset="75%" stopColor="#F2DCB8" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#E1B789" stopOpacity="0" />
-          </radialGradient>
-          {/* Soft airbrushed snout patch (NO hard outline!) */}
-          <radialGradient id={`${uid}-snout`} cx="50%" cy="46%" r="52%">
-            <stop offset="0%" stopColor="#A67652" stopOpacity="0.86" />
-            <stop offset="62%" stopColor="#BF8D64" stopOpacity="0.58" />
-            <stop offset="100%" stopColor="#DEB485" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={`${uid}-paw`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#CFA073" />
-            <stop offset="100%" stopColor="#9C6E4B" />
-          </linearGradient>
-          <radialGradient id={`${uid}-blush`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#F08B7D" stopOpacity="0.62" />
-            <stop offset="100%" stopColor="#F08B7D" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={`${uid}-yuzu`} cx="36%" cy="32%" r="65%">
-            <stop offset="0%" stopColor="#FFD36B" />
-            <stop offset="55%" stopColor="#FFA235" />
-            <stop offset="100%" stopColor="#EB7F1D" />
-          </radialGradient>
-          <linearGradient id={`${uid}-blanket`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFF6D8" />
-            <stop offset="65%" stopColor="#FBE9B7" />
-            <stop offset="100%" stopColor="#F0D492" />
-          </linearGradient>
-          <linearGradient id={`${uid}-tub`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#D7A170" />
-            <stop offset="100%" stopColor="#B57B4B" />
-          </linearGradient>
-          <linearGradient id={`${uid}-umb`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D4EEFF" stopOpacity="0.94" />
-            <stop offset="100%" stopColor="#8CC7F2" stopOpacity="0.86" />
-          </linearGradient>
-          <linearGradient id={`${uid}-raincoat`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFF0A8" />
-            <stop offset="100%" stopColor="#F6D574" />
-          </linearGradient>
-        </defs>
-
-        {/* ============================================================
-            MODE 1: ARTICULATED SPLOOT NAP POSE (Image 2 Top-Left)
-            ============================================================ */}
-        {isSploot ? (
-          <g>
-            {/* Soft warm ground shadow */}
-            <ellipse cx="132" cy="204" rx="94" ry="16" fill="#E4C19B" opacity="0.58" />
-
-            {/* Floating animated zZZ */}
-            <g className="rig-zzz-group" fill="#9E7B63" fontWeight="700" fontFamily="inherit">
-              <text x="152" y="102" fontSize="16" className="rig-z1">z</text>
-              <text x="169" y="88" fontSize="20" className="rig-z2">Z</text>
-              <text x="190" y="72" fontSize="24" className="rig-z3">Z</text>
-            </g>
-
-            {/* Sploot breathing body */}
-            <g className="rig-sploot-body">
-              {/* Back stretched little foot wiggling in dream */}
-              <g className="rig-foot-r">
-                <path
-                  d="M202 184 C216 184, 224 192, 218 198 C210 202, 196 198, 190 194 Z"
-                  fill={`url(#${uid}-paw)`}
-                  stroke={ink}
-                  strokeWidth="3.4"
-                  strokeLinejoin="round"
-                />
-              </g>
-
-              {/* Flat round loaf sleeping body */}
-              <path
-                d="M42 178 C36 150, 56 126, 90 124 C112 122, 134 118, 166 120 C198 122, 216 146, 212 178 C210 194, 190 198, 132 198 C72 198, 46 194, 42 178 Z"
-                fill={`url(#${uid}-fur)`}
-                stroke={ink}
-                strokeWidth="3.8"
-                strokeLinejoin="round"
-              />
-
-              {/* Tiny fur detail lines */}
-              <path d="M168 140 L172 145 M176 142 L179 147" stroke="#B68358" strokeWidth="2.2" strokeLinecap="round" />
-
-              {/* Ears (gentle dream twitch!) */}
-              <g className="rig-ear-l">
-                <ellipse cx="64" cy="128" rx="9" ry="11" transform="rotate(-24 64 128)" fill="#BA885E" stroke={ink} strokeWidth="3.4" />
-              </g>
-              <g className="rig-ear-r">
-                <ellipse cx="122" cy="128" rx="10" ry="12" transform="rotate(20 122 128)" fill="#BA885E" stroke={ink} strokeWidth="3.4" />
-                <path d="M120 125 C124 126, 124 132, 120 133" fill="none" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
-              </g>
-
-              {/* Soft airbrushed snout */}
-              <ellipse cx="74" cy="172" rx="26" ry="20" fill={`url(#${uid}-snout)`} />
-              <ellipse cx="66" cy="166" rx="3.4" ry="2.2" transform="rotate(-15 66 166)" fill={ink} />
-              <ellipse cx="81" cy="166" rx="3.4" ry="2.2" transform="rotate(15 81 166)" fill={ink} />
-              <path d="M73.5 170 L73.5 180 M66 183 Q73.5 179 81 183" fill="none" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
-
-              {/* Sleeping peaceful curved eyes */}
-              <path d="M52 156 Q59 161 66 156" fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" />
-              <path d="M98 158 Q106 163 114 158" fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" />
-
-              {/* Rosy blush cheeks */}
-              <ellipse cx="48" cy="168" rx="10" ry="6" fill={`url(#${uid}-blush)`} />
-              <ellipse cx="114" cy="171" rx="12" ry="7" fill={`url(#${uid}-blush)`} />
-              <path d="M108 173 L111 169 M113 174 L116 170 M118 173 L121 169" stroke="#DC7B6D" strokeWidth="1.8" strokeLinecap="round" />
-
-              {/* Front stretched paw */}
-              <path
-                d="M116 196 C128 190, 144 190, 150 198 C142 204, 122 204, 114 200 Z"
-                fill={`url(#${uid}-paw)`}
-                stroke={ink}
-                strokeWidth="3.4"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M34 194 C44 188, 56 188, 60 196 C52 201, 40 201, 34 197 Z"
-                fill={`url(#${uid}-paw)`}
-                stroke={ink}
-                strokeWidth="3.4"
-                strokeLinejoin="round"
-              />
-
-              {/* Balanced Tangerine rising & falling with breathing */}
-              <g className="rig-yuzu-sploot">
-                <ellipse cx="92" cy="110" rx="22" ry="18" fill={`url(#${uid}-yuzu)`} stroke={ink} strokeWidth="3.4" />
-                <ellipse cx="84" cy="104" rx="6" ry="3.2" transform="rotate(-20 84 104)" fill="#FFE4A0" opacity="0.88" />
-                <circle cx="98" cy="116" r="1.4" fill="#D96E18" opacity="0.7" />
-                <circle cx="104" cy="111" r="1.2" fill="#D96E18" opacity="0.7" />
-                <path d="M92 92 C95 82, 108 80, 115 86 C108 93, 98 94, 92 92 Z" fill="#7EB265" stroke={ink} strokeWidth="2.8" strokeLinejoin="round" />
-                <line x1="92" y1="93" x2="90" y2="85" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-              </g>
-            </g>
-          </g>
-        ) : (
-          /* ============================================================
-             MODE 2: FULL ARTICULATED 3/4 SEATED CAPYBARA RIG
-             (Exact Image 1 & Image 2 Silhouette + Real Moving Limbs/Face!)
-             ============================================================ */
-          <g>
-            {/* Warm ground shadow */}
-            <ellipse cx="132" cy="226" rx="76" ry="15" fill="#E4C19B" opacity="0.58" />
-
-            {/* Soft cream pillow behind back when checking phone (Hot mode) */}
-            {isPhone && (
-              <g className="rig-pillow">
-                <path
-                  d="M42 146 C36 138, 66 128, 92 132 L106 206 C80 218, 52 214, 48 202 C44 190, 48 158, 42 146 Z"
-                  fill="#FFF2CE"
-                  stroke={ink}
-                  strokeWidth="3.5"
-                  strokeLinejoin="round"
-                />
-                <path d="M52 152 Q66 172 62 198" fill="none" stroke="#E2C792" strokeWidth="2.6" strokeLinecap="round" />
-              </g>
-            )}
-
-            {/* Wooden Hot-Spring Tub Back Rim & Animated Rising Steam */}
-            {isOnsen && (
-              <g>
-                <g className="rig-steam-1">
-                  <path d="M62 128 Q54 110 64 92 Q72 78 64 64" fill="none" stroke="#D8C2AE" strokeWidth="3.4" strokeLinecap="round" />
-                </g>
-                <g className="rig-steam-2">
-                  <path d="M204 124 Q212 106 202 88 Q194 74 202 60" fill="none" stroke="#D8C2AE" strokeWidth="3.4" strokeLinecap="round" />
-                </g>
-                <ellipse cx="130" cy="156" rx="86" ry="22" fill="#D5E4DF" stroke={ink} strokeWidth="3.5" />
-                <ellipse cx="130" cy="158" rx="76" ry="15" fill="#E9F2EE" className="rig-water-ripple" />
-              </g>
-            )}
-
-            {/* Animated Falling Raindrops behind/around Umbrella (Rainy) */}
-            {isRain && (
-              <g>
-                <path d="M52 122 Q48 130 52 134 Q56 130 52 122 Z" fill="#A6D5FA" stroke={ink} strokeWidth="2.2" className="rig-drop-1" />
-                <path d="M214 134 Q210 142 214 146 Q218 142 214 134 Z" fill="#A6D5FA" stroke={ink} strokeWidth="2.2" className="rig-drop-2" />
-                <path d="M66 158 Q63 164 66 167 Q69 164 66 158 Z" fill="#A6D5FA" stroke={ink} strokeWidth="2" className="rig-drop-3" />
-              </g>
-            )}
-
-            {/* Storm Animated Doodle Lightning Bolts */}
-            {isStorm && (
-              <g>
-                <path d="M56 132 L46 148 L56 148 L48 164" fill="#FFE27A" stroke={ink} strokeWidth="2.8" strokeLinejoin="round" className="rig-bolt-1" />
-                <path d="M210 92 L200 108 L210 108 L202 124" fill="#FFE27A" stroke={ink} strokeWidth="2.8" strokeLinejoin="round" className="rig-bolt-2" />
-              </g>
-            )}
-
-            {/* Ambient Hand-drawn Star, Bubbles & zZZ (Chill / Sunny) */}
-            {mood === 'sunny' && !isEating && !isYawning && (
-              <g>
-                <path
-                  d="M54 102 L58 110 L67 111 L60 117 L62 126 L54 121 L46 126 L48 117 L41 111 L50 110 Z"
-                  fill="#FFE68C"
-                  stroke="#B8874A"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                  className="rig-twinkle"
-                />
-                <circle cx="212" cy="122" r="9" fill="#FFF5DA" stroke="#C8A074" strokeWidth="2.2" className="rig-bubble-1" />
-                <circle cx="198" cy="136" r="4.5" fill="#FFF5DA" stroke="#C8A074" strokeWidth="2" className="rig-bubble-2" />
-                <g fill="#9E7B63" fontWeight="700" className="rig-zzz-group">
-                  <text x="178" y="84" fontSize="14" className="rig-z1">z</text>
-                  <text x="192" y="74" fontSize="18" className="rig-z2">Z</text>
-                  <text x="208" y="64" fontSize="21" className="rig-z3">Z</text>
-                </g>
-              </g>
-            )}
-
-            {/* ===== MAIN ARTICULATED SEATED BODY ===== */}
-            <g className={isOnsen ? 'rig-onsen-bob' : wideYawn ? 'rig-yawn-stretch' : 'rig-body-breathe'}>
-              {/* Left Back Foot (Articulated! Actually kicks & wiggles!) */}
-              {!isOnsen && !isBlanket && (
-                <g className="rig-foot-l">
-                  <path
-                    d="M78 194 C64 196, 52 204, 54 214 C56 222, 74 224, 92 216 Z"
-                    fill={`url(#${uid}-paw)`}
-                    stroke={ink}
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  {/* Cute 3 toes */}
-                  <path d="M58 205 L66 209 M56 211 L65 213" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
-                </g>
-              )}
-
-              {/* Left Articulated Arm (Raises HIGH for yawning, waves, or rests on tummy!) */}
-              {!isOnsen && !isBlanket && (
-                <g
-                  className={`rig-arm-l ${
-                    wideYawn
-                      ? 'rig-arm-l--yawn'
-                      : isWaving
-                        ? 'rig-arm-l--wave'
-                        : isEating
-                          ? 'rig-arm-l--pat'
-                          : 'rig-arm-l--idle'
-                  }`}
-                >
-                  <path
-                    d="M88 150 C70 156, 66 176, 82 184 C94 190, 106 184, 106 174 C106 166, 98 162, 96 154"
-                    fill={`url(#${uid}-paw)`}
-                    stroke={ink}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  {/* Little cute finger notches */}
-                  <path d="M98 182 L94 176 M103 178 L98 173" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
-                </g>
-              )}
-
-              {/* Chubby 3/4 Seated Pear Body Silhouette (Exact Image 1 Shape!) */}
-              <path
-                d={
-                  isOnsen
-                    ? 'M82 158 C78 134, 80 96, 106 84 C126 74, 156 76, 172 90 C186 104, 190 132, 190 158 Z'
-                    : 'M86 144 C70 128, 72 90, 102 76 C124 66, 156 68, 172 84 C188 100, 194 130, 200 158 C208 190, 198 222, 152 228 C108 232, 74 216, 74 184 C74 166, 80 154, 86 144 Z'
-                }
-                fill={`url(#${uid}-fur)`}
-                stroke={ink}
-                strokeWidth="3.8"
-                strokeLinejoin="round"
-              />
-
-              {/* Soft Cream Belly + Tiny Sketchy Fur Tufts */}
-              {!isOnsen && (
-                <g>
-                  <ellipse cx="118" cy="192" rx="44" ry="30" fill={`url(#${uid}-belly)`} />
-                  <path d="M104 164 L102 169 M110 163 L108 168 M116 164 L114 169" stroke="#B68358" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M180 184 L177 190 M186 188 L183 194 M174 152 L171 157" stroke="#B68358" strokeWidth="2" strokeLinecap="round" />
-                </g>
-              )}
-
-              {/* Storm Cozy Butter-Yellow Raincoat + Hood */}
-              {isStorm && (
-                <g>
-                  <path
-                    d="M78 138 C68 100, 82 68, 128 66 C174 64, 196 94, 196 142 C188 132, 180 112, 174 100 C158 84, 104 82, 88 104 C82 114, 82 128, 78 138 Z"
-                    fill={`url(#${uid}-raincoat)`}
-                    stroke={ink}
-                    strokeWidth="3.6"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M78 148 Q130 168 196 150 L204 206 C182 224, 92 226, 70 202 Z"
-                    fill={`url(#${uid}-raincoat)`}
-                    stroke={ink}
-                    strokeWidth="3.6"
-                    strokeLinejoin="round"
-                  />
-                  <path d="M126 164 L126 218" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
-                  <circle cx="116" cy="178" r="4" fill="#E6B24C" stroke={ink} strokeWidth="2.2" />
-                  <circle cx="116" cy="196" r="4" fill="#E6B24C" stroke={ink} strokeWidth="2.2" />
-                </g>
-              )}
-
-              {/* Cold Cozy Butter-Cream Wrapped Blanket (Image 2 Bottom-Middle!) */}
-              {isBlanket && (
-                <g className="rig-blanket-snuggle">
-                  <path
-                    d="M84 82 C108 66, 158 66, 178 84 C198 112, 212 162, 210 204 C208 224, 168 232, 130 232 C92 232, 54 222, 52 202 C50 162, 66 112, 84 82 Z"
-                    fill={`url(#${uid}-blanket)`}
-                    stroke={ink}
-                    strokeWidth="3.8"
-                    strokeLinejoin="round"
-                  />
-                  {/* Blanket wrapped folds */}
-                  <path
-                    d="M72 152 Q132 182 188 152 M66 206 Q124 186 154 226 M192 204 Q146 184 114 228"
-                    fill="none"
-                    stroke={ink}
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  {/* Face opening peek-through */}
-                  <ellipse cx="130" cy="124" rx="44" ry="38" fill={`url(#${uid}-fur)`} stroke={ink} strokeWidth="3.4" />
-                  <path d="M62 110 L65 117 L72 120 L65 123 L62 130 L59 123 L52 120 L59 117 Z" fill="#FFE68C" stroke="#B8874A" strokeWidth="2" className="rig-twinkle" />
-                  <path d="M198 92 L201 99 L208 102 L201 105 L198 112 L195 105 L188 102 L195 99 Z" fill="#FFE68C" stroke="#B8874A" strokeWidth="2" className="rig-twinkle" />
-                </g>
-              )}
-
-              {/* ===== ARTICULATED HEAD / FACE LAYER ===== */}
-              <g className={isEating ? 'rig-head-chew' : wideYawn ? 'rig-head-yawn' : 'rig-head-tilt'}>
-                {/* Ears (independently twitching!) */}
-                <g className="rig-ear-l">
-                  <ellipse
-                    cx={isBlanket ? 94 : 96}
-                    cy="78"
-                    rx="11"
-                    ry="13"
-                    transform={`rotate(-22 ${isBlanket ? 94 : 96} 78)`}
-                    fill="#B8845B"
-                    stroke={ink}
-                    strokeWidth="3.4"
-                  />
-                </g>
-                <g className="rig-ear-r">
-                  <ellipse
-                    cx={isBlanket ? 166 : 172}
-                    cy="84"
-                    rx="12"
-                    ry="14"
-                    transform={`rotate(24 ${isBlanket ? 166 : 172} 84)`}
-                    fill="#B8845B"
-                    stroke={ink}
-                    strokeWidth="3.4"
-                  />
-                  <path
-                    d={`M${isBlanket ? 164 : 170} 80 C${isBlanket ? 169 : 175} 82, ${isBlanket ? 169 : 175} 89, ${isBlanket ? 163 : 169} 90`}
-                    fill="none"
-                    stroke={ink}
-                    strokeWidth="2.3"
-                    strokeLinecap="round"
-                  />
-                </g>
-
-                {/* Soft Airbrushed Snout (Exact Image 1 & 2 look — zero ugly snout box!) */}
-                <ellipse
-                  cx={isBlanket ? 130 : 112}
-                  cy={isBlanket ? 134 : 124}
-                  rx="24"
-                  ry="20"
-                  fill={`url(#${uid}-snout)`}
-                />
-
-                {/* Cute tilted bean nostrils */}
-                <ellipse
-                  cx={(isBlanket ? 130 : 112) - 8}
-                  cy={(isBlanket ? 134 : 124) - 6}
-                  rx="3.4"
-                  ry="2.2"
-                  transform={`rotate(-18 ${(isBlanket ? 130 : 112) - 8} ${(isBlanket ? 134 : 124) - 6})`}
-                  fill={ink}
-                />
-                <ellipse
-                  cx={(isBlanket ? 130 : 112) + 8}
-                  cy={(isBlanket ? 134 : 124) - 6}
-                  rx="3.4"
-                  ry="2.2"
-                  transform={`rotate(18 ${(isBlanket ? 130 : 112) + 8} ${(isBlanket ? 134 : 124) - 6})`}
-                  fill={ink}
-                />
-
-                {/* ===== LIVE ANIMATED MOUTH ===== */}
-                {wideYawn ? (
-                  /* Real Wide-Open Yawning Mouth (Image 2 Bottom-Right!) */
-                  <g className="rig-yawn-mouth">
-                    <ellipse
-                      cx={isBlanket ? 130 : 112}
-                      cy={(isBlanket ? 134 : 124) + 12}
-                      rx="11"
-                      ry="14"
-                      fill="#9B4D46"
-                      stroke={ink}
-                      strokeWidth="3"
-                    />
-                    <ellipse
-                      cx={isBlanket ? 130 : 112}
-                      cy={(isBlanket ? 134 : 124) + 18}
-                      rx="7"
-                      ry="6"
-                      fill="#F08B82"
-                    />
-                  </g>
-                ) : isEating ? (
-                  /* Real Active Chewing Mouth (alternates open/closed every 230ms!) */
-                  chewOpen ? (
-                    <g>
-                      <path
-                        d={`M${(isBlanket ? 130 : 112) - 9} ${(isBlanket ? 134 : 124) + 4} Q${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) + 15} ${(isBlanket ? 130 : 112) + 9} ${(isBlanket ? 134 : 124) + 4}`}
-                        fill="#DF7B72"
-                        stroke={ink}
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                    </g>
-                  ) : (
-                    <path
-                      d={`M${(isBlanket ? 130 : 112) - 10} ${(isBlanket ? 134 : 124) + 7} Q${(isBlanket ? 130 : 112) - 5} ${(isBlanket ? 134 : 124) + 13} ${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) + 8} Q${(isBlanket ? 130 : 112) + 5} ${(isBlanket ? 134 : 124) + 13} ${(isBlanket ? 130 : 112) + 10} ${(isBlanket ? 134 : 124) + 7}`}
-                      fill="none"
-                      stroke={ink}
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
-                  )
-                ) : isHappy ? (
-                  <path
-                    d={`M${(isBlanket ? 130 : 112) - 9} ${(isBlanket ? 134 : 124) + 6} Q${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) + 14} ${(isBlanket ? 130 : 112) + 9} ${(isBlanket ? 134 : 124) + 6}`}
-                    fill="none"
-                    stroke={ink}
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                ) : (
-                  /* Classic Zen Capybara I + curved mouth */
-                  <path
-                    d={`M${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) - 1} L${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) + 8} M${(isBlanket ? 130 : 112) - 8} ${(isBlanket ? 134 : 124) + 11} Q${isBlanket ? 130 : 112} ${(isBlanket ? 134 : 124) + 6} ${(isBlanket ? 130 : 112) + 8} ${(isBlanket ? 134 : 124) + 11}`}
-                    fill="none"
-                    stroke={ink}
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                )}
-
-                {/* ===== LIVE ANIMATED EYES (Exact Image 1 Zen Half-Lids + Real Expressions!) ===== */}
-                {(() => {
-                  const lx = isBlanket ? 105 : 90;
-                  const rx = isBlanket ? 155 : 142;
-                  const ly = isBlanket ? 118 : 107;
-                  const ry = isBlanket ? 118 : 110;
-
-                  if (wideYawn) {
-                    /* Squeezed yawning eyes + glistening teardrop (Image 2 Bottom-Right!) */
-                    return (
-                      <g>
-                        <path d={`M${lx - 7} ${ly + 2} Q${lx} ${ly - 4} ${lx + 7} ${ly + 2}`} fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" />
-                        <path d={`M${rx + 7} ${ry - 4} L${rx - 5} ${ry + 1} L${rx + 7} ${ry + 5}`} fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-                        {/* Tiny sparkling blue teardrop */}
-                        <path
-                          d={`M${rx + 7} ${ry + 4} Q${rx + 18} ${ry + 6} ${rx + 16} ${ry + 13} Q${rx + 10} ${ry + 14} ${rx + 7} ${ry + 4} Z`}
-                          fill="#BCE6FA"
-                          stroke="#6BAAD6"
-                          strokeWidth="1.8"
-                          className="rig-tear"
-                        />
-                      </g>
-                    );
-                  }
-                  if (isHappy) {
-                    /* Joyful upturned happy eyes */
-                    return (
-                      <g>
-                        <path d={`M${lx - 7} ${ly + 2} Q${lx} ${ly - 6} ${lx + 7} ${ly + 2}`} fill="none" stroke={ink} strokeWidth="3.4" strokeLinecap="round" />
-                        <path d={`M${rx - 7} ${ry + 2} Q${rx} ${ry - 6} ${rx + 7} ${ry + 2}`} fill="none" stroke={ink} strokeWidth="3.4" strokeLinecap="round" />
-                      </g>
-                    );
-                  }
-                  if (blinking || isOnsen) {
-                    /* Peaceful closed curved eyes (natural blink & hot-spring bliss!) */
-                    return (
-                      <g>
-                        <path d={`M${lx - 7} ${ly} Q${lx} ${ly + 5} ${lx + 7} ${ly}`} fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" />
-                        <path d={`M${rx - 7} ${ry} Q${rx} ${ry + 5} ${rx + 7} ${ry}`} fill="none" stroke={ink} strokeWidth="3.2" strokeLinecap="round" />
-                      </g>
-                    );
-                  }
-                  if (isStorm) {
-                    /* Cute cozy wide glossy eyes inside raincoat */
-                    return (
-                      <g>
-                        <circle cx={lx} cy={ly} r="5.5" fill={ink} />
-                        <circle cx={lx - 1.8} cy={ly - 2} r="2" fill="#FFFFFF" />
-                        <circle cx={rx} cy={ry} r="5.5" fill={ink} />
-                        <circle cx={rx - 1.8} cy={ry - 2} r="2" fill="#FFFFFF" />
-                      </g>
-                    );
-                  }
-                  /* Iconic Chill Half-Lidded Zen Capybara Eyes (Exact Image 1!) */
-                  return (
-                    <g>
-                      <path
-                        d={`M${lx - 7} ${ly - 1} L${lx + 7} ${ly - 1} C${lx + 6} ${ly + 6}, ${lx - 6} ${ly + 6}, ${lx - 7} ${ly - 1} Z`}
-                        fill={ink}
-                      />
-                      <path
-                        d={`M${rx - 7} ${ry - 1} L${rx + 7} ${ry - 1} C${rx + 6} ${ry + 6}, ${rx - 6} ${ry + 6}, ${rx - 7} ${ry - 1} Z`}
-                        fill={ink}
-                      />
-                    </g>
-                  );
-                })()}
-
-                {/* Rosy Peach Watercolor Blush + 3 Slant Ticks (///) */}
-                <g>
-                  <ellipse cx={isBlanket ? 95 : 80} cy={isBlanket ? 131 : 120} rx="12" ry="7" fill={`url(#${uid}-blush)`} />
-                  <path
-                    d={`M${(isBlanket ? 95 : 80) - 5} ${(isBlanket ? 131 : 120) + 2} L${(isBlanket ? 95 : 80) - 3} ${(isBlanket ? 131 : 120) - 2} M${isBlanket ? 95 : 80} ${(isBlanket ? 131 : 120) + 2} L${(isBlanket ? 95 : 80) + 2} ${(isBlanket ? 131 : 120) - 2} M${(isBlanket ? 95 : 80) + 5} ${(isBlanket ? 131 : 120) + 2} L${(isBlanket ? 95 : 80) + 7} ${(isBlanket ? 131 : 120) - 2}`}
-                    stroke="#DE7B6E"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                  <ellipse cx={isBlanket ? 165 : 154} cy={isBlanket ? 131 : 123} rx="13" ry="7.5" fill={`url(#${uid}-blush)`} />
-                  <path
-                    d={`M${(isBlanket ? 165 : 154) - 5} ${(isBlanket ? 131 : 123) + 2} L${(isBlanket ? 165 : 154) - 3} ${(isBlanket ? 131 : 123) - 2} M${isBlanket ? 165 : 154} ${(isBlanket ? 131 : 123) + 2} L${(isBlanket ? 165 : 154) + 2} ${(isBlanket ? 131 : 123) - 2} M${(isBlanket ? 165 : 154) + 5} ${(isBlanket ? 131 : 123) + 2} L${(isBlanket ? 165 : 154) + 7} ${(isBlanket ? 131 : 123) - 2}`}
-                    stroke="#DE7B6E"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </g>
-
-                {/* Signature Balancing Speckled Tangerine on Head */}
-                <g className={wideYawn || isHappy ? 'rig-yuzu-wobble' : 'rig-yuzu-balance'}>
-                  <ellipse cx="132" cy="56" rx="22" ry="18" fill={`url(#${uid}-yuzu)`} stroke={ink} strokeWidth="3.4" />
-                  <ellipse cx="123" cy="50" rx="6.5" ry="3.2" transform="rotate(-22 123 50)" fill="#FFE5A3" opacity="0.88" />
-                  <circle cx="140" cy="62" r="1.4" fill="#D96E18" opacity="0.72" />
-                  <circle cx="145" cy="56" r="1.2" fill="#D96E18" opacity="0.72" />
-                  <circle cx="122" cy="64" r="1.2" fill="#D96E18" opacity="0.65" />
-                  <path
-                    d="M132 38 C135 28, 148 26, 156 32 C148 39, 138 40, 132 38 Z"
-                    fill="#7EB265"
-                    stroke={ink}
-                    strokeWidth="2.8"
-                    strokeLinejoin="round"
-                  />
-                  <line x1="132" y1="40" x2="130" y2="31" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-                </g>
-              </g>
-
-              {/* ===== RIGHT ARTICULATED ARM + INTERACTIVE PROPS ===== */}
-              {!isOnsen && !isBlanket && (
-                <g
-                  className={`rig-arm-r ${
-                    wideYawn
-                      ? 'rig-arm-r--yawn'
-                      : isEating
-                        ? 'rig-arm-r--eat'
-                        : isPhone
-                          ? 'rig-arm-r--phone'
-                          : isWaving
-                            ? 'rig-arm-r--wave'
-                            : 'rig-arm-r--idle'
-                  }`}
-                >
-                  {/* Green crispy leaf lifted to mouth when eating! */}
-                  {isEating && (
-                    <g>
-                      <path
-                        d="M138 158 C126 146, 122 132, 132 126 C140 124, 148 134, 148 148 Z"
-                        fill="#78B862"
-                        stroke={ink}
-                        strokeWidth="2.8"
-                        strokeLinejoin="round"
-                      />
-                      <path d="M140 156 L134 134" stroke={ink} strokeWidth="2" strokeLinecap="round" />
-                      {/* Falling animated leaf crumbs */}
-                      <circle cx="122" cy="150" r="2.8" fill="#78B862" stroke={ink} strokeWidth="1.4" className="rig-crumb-1" />
-                      <circle cx="132" cy="162" r="2.2" fill="#78B862" stroke={ink} strokeWidth="1.4" className="rig-crumb-2" />
-                    </g>
-                  )}
-
-                  {/* Glowing smartphone held when checking weather/hot! */}
-                  {isPhone && (
-                    <g>
-                      <rect
-                        x="130"
-                        y="138"
-                        width="24"
-                        height="38"
-                        rx="6"
-                        transform="rotate(14 142 157)"
-                        fill="#EAECEE"
-                        stroke={ink}
-                        strokeWidth="3"
-                      />
-                      <circle cx="144" cy="147" r="2.4" fill="#9AA4B2" />
-                      {/* Blinking notification screen rays */}
-                      <g className="rig-phone-rays" stroke="#E5A238" strokeWidth="2.6" strokeLinecap="round">
-                        <line x1="164" y1="138" x2="171" y2="133" />
-                        <line x1="166" y1="149" x2="174" y2="148" />
-                      </g>
-                    </g>
-                  )}
-
-                  {/* Pastel Blue Glass Umbrella held when rainy! */}
-                  {isRain && (
-                    <g className="rig-umbrella">
-                      <line x1="158" y1="54" x2="136" y2="176" stroke="#C5905E" strokeWidth="4.6" strokeLinecap="round" />
-                      <line x1="158" y1="54" x2="136" y2="176" stroke={ink} strokeWidth="1.6" strokeLinecap="round" opacity="0.55" />
-                      <path d="M136 176 Q130 186 121 182" fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round" />
-                      <path
-                        d="M72 68 C94 24, 206 34, 224 94 Q202 82 182 88 Q162 74 142 80 Q122 68 102 74 Q88 64 72 68 Z"
-                        fill={`url(#${uid}-umb)`}
-                        stroke={ink}
-                        strokeWidth="3.5"
-                        strokeLinejoin="round"
-                      />
-                      <path d="M158 46 Q138 62 122 72 M158 46 Q168 64 182 84" fill="none" stroke="#6BAAD6" strokeWidth="2.2" />
-                    </g>
-                  )}
-
-                  {/* Right Chubby Paw */}
-                  <path
-                    d="M154 156 C142 162, 128 168, 126 178 C124 186, 138 190, 152 184 C162 180, 168 174, 174 166"
-                    fill={`url(#${uid}-paw)`}
-                    stroke={ink}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path d="M132 184 L137 178 M128 179 L134 174" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
-                </g>
-              )}
-
-              {/* Right Back Foot (Articulated! Alternates cute kick with left foot!) */}
-              {!isOnsen && !isBlanket && (
-                <g className="rig-foot-r">
-                  <path
-                    d="M148 214 C140 202, 126 202, 124 214 C122 226, 138 234, 152 226 C158 222, 154 218, 148 214 Z"
-                    fill={`url(#${uid}-paw)`}
-                    stroke={ink}
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  <path d="M128 208 L131 215 M135 206 L136 214" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
-                </g>
-              )}
-            </g>
-
-            {/* Wooden Hot-Spring Tub Front Barrel (Cozy-Home) */}
-            {isOnsen && (
-              <g>
-                <path
-                  d="M44 156 C44 176, 216 176, 216 156 L206 214 C202 230, 58 230, 54 214 Z"
-                  fill={`url(#${uid}-tub)`}
-                  stroke={ink}
-                  strokeWidth="3.8"
-                  strokeLinejoin="round"
-                />
-                {/* Stave lines */}
-                <path
-                  d="M72 167 L76 220 M102 172 L104 226 M130 174 L130 227 M158 172 L156 226 M188 167 L184 220"
-                  stroke={ink}
-                  strokeWidth="2.4"
-                  opacity="0.6"
-                />
-                {/* Two horizontal wooden bands */}
-                <path d="M47 178 Q130 194 213 178" fill="none" stroke="#8C5932" strokeWidth="6" />
-                <path d="M51 200 Q130 216 209 200" fill="none" stroke="#8C5932" strokeWidth="6" />
-                <path d="M47 178 Q130 194 213 178" fill="none" stroke={ink} strokeWidth="2" />
-                <path d="M51 200 Q130 216 209 200" fill="none" stroke={ink} strokeWidth="2" />
-              </g>
-            )}
-          </g>
-        )}
-      </svg>
+      <canvas
+        ref={canvasRef}
+        style={{
+          width: size,
+          height: size,
+          display: 'block',
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   );
 };

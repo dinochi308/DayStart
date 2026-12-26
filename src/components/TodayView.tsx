@@ -121,7 +121,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleWaveHello = () => {
     setCapyAction('wave');
     setActionNonce((n) => n + 1);
-    setPetBubble(`嗨嗨～${mName}在跟你揮手手喔！今天也要順順利利 🐾`);
+    setPetBubble(`嗨嗨～${mName}舉起小爪子跟你揮手手喔！今天也要順順利利 🐾`);
+  };
+
+  const handleCheckPhone = () => {
+    setCapyAction('phone');
+    setActionNonce((n) => n + 1);
+    setPetBubble(`靠在抱枕上幫你滑一下今天的天氣跟行事曆～ 📱✨`);
   };
 
   const handleCycleOutfit = () => {
@@ -260,8 +266,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button type="button" className="capy-mini-btn" onClick={handleStretchYawn}>
                 伸懶腰
               </button>
+              <button type="button" className="capy-mini-btn" onClick={handleCheckPhone}>
+                滑手機 📱
+              </button>
               <button type="button" className="capy-mini-btn" onClick={handleCycleOutfit}>
-                換造型
+                換姿勢
               </button>
             </div>
           </div>
