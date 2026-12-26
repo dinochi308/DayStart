@@ -1,12 +1,46 @@
 import React from 'react';
+import { DarkPalette } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 
 interface SkyBackdropProps {
   weatherCode: number;
   resolvedTone: 'light' | 'dark';
+  darkPalette: DarkPalette;
 }
 
-export const SkyBackdrop: React.FC<SkyBackdropProps> = ({ weatherCode, resolvedTone }) => {
+const DARK_PALETTE_SKY: Record<DarkPalette, { bg: string; orb1: string; orb2: string }> = {
+  'warm-slate': {
+    bg: 'linear-gradient(155deg, #1b1a18 0%, #262421 55%, #2f2c27 100%)',
+    orb1: 'radial-gradient(circle, rgba(214, 185, 140, 0.42) 0%, rgba(214, 185, 140, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(168, 154, 138, 0.30) 0%, rgba(168, 154, 138, 0) 70%)',
+  },
+  forest: {
+    bg: 'linear-gradient(155deg, #0d1714 0%, #15241f 55%, #1c3029 100%)',
+    orb1: 'radial-gradient(circle, rgba(114, 184, 152, 0.36) 0%, rgba(114, 184, 152, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(196, 178, 130, 0.22) 0%, rgba(196, 178, 130, 0) 70%)',
+  },
+  'dusk-plum': {
+    bg: 'linear-gradient(155deg, #17131e 0%, #241c30 55%, #302238 100%)',
+    orb1: 'radial-gradient(circle, rgba(194, 148, 224, 0.38) 0%, rgba(194, 148, 224, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(232, 160, 154, 0.26) 0%, rgba(232, 160, 154, 0) 70%)',
+  },
+  obsidian: {
+    bg: 'linear-gradient(155deg, #0b0b0c 0%, #141416 55%, #1d1d20 100%)',
+    orb1: 'radial-gradient(circle, rgba(220, 224, 232, 0.22) 0%, rgba(220, 224, 232, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(140, 144, 154, 0.18) 0%, rgba(140, 144, 154, 0) 70%)',
+  },
+  midnight: {
+    bg: 'linear-gradient(160deg, #0e1624 0%, #182538 55%, #1d2b40 100%)',
+    orb1: 'radial-gradient(circle, rgba(114, 152, 206, 0.34) 0%, rgba(114, 152, 206, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(90, 120, 162, 0.28) 0%, rgba(90, 120, 162, 0) 70%)',
+  },
+};
+
+export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
+  weatherCode,
+  resolvedTone,
+  darkPalette,
+}) => {
   const { group } = weatherCodeToZh(weatherCode);
 
   let bg = 'linear-gradient(155deg, #d7e8f8 0%, #edf4fb 52%, #f6f2eb 100%)';
@@ -14,19 +48,10 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({ weatherCode, resolvedT
   let orb2 = 'radial-gradient(circle, rgba(132, 186, 245, 0.58) 0%, rgba(132, 186, 245, 0) 70%)';
 
   if (resolvedTone === 'dark') {
-    if (group === 'rain' || group === 'storm' || group === 'drizzle') {
-      bg = 'linear-gradient(160deg, #0b1320 0%, #152132 52%, #1a2739 100%)';
-      orb1 = 'radial-gradient(circle, rgba(84, 134, 198, 0.42) 0%, rgba(84, 134, 198, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(64, 96, 138, 0.35) 0%, rgba(64, 96, 138, 0) 70%)';
-    } else if (group === 'clear') {
-      bg = 'linear-gradient(160deg, #0a1426 0%, #12243f 54%, #1a3052 100%)';
-      orb1 = 'radial-gradient(circle, rgba(96, 165, 250, 0.38) 0%, rgba(96, 165, 250, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(244, 188, 122, 0.22) 0%, rgba(244, 188, 122, 0) 70%)';
-    } else {
-      bg = 'linear-gradient(160deg, #0e1624 0%, #182538 55%, #1d2b40 100%)';
-      orb1 = 'radial-gradient(circle, rgba(114, 152, 206, 0.34) 0%, rgba(114, 152, 206, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(90, 120, 162, 0.28) 0%, rgba(90, 120, 162, 0) 70%)';
-    }
+    const preset = DARK_PALETTE_SKY[darkPalette] || DARK_PALETTE_SKY['warm-slate'];
+    bg = preset.bg;
+    orb1 = preset.orb1;
+    orb2 = preset.orb2;
   } else {
     if (group === 'rain' || group === 'storm' || group === 'drizzle') {
       bg = 'linear-gradient(155deg, #c6d5e6 0%, #dbe4ee 52%, #cfdbe8 100%)';

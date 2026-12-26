@@ -4,6 +4,7 @@ import {
   AggregatedWeather,
   CalendarEvent,
   CalendarSubscription,
+  DarkPalette,
   ShiftEntry,
   TabId,
   TopBannerNotification,
@@ -29,6 +30,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
   location: DEFAULT_CITY,
   theme: 'auto',
+  darkPalette: 'warm-slate',
   coldSensitivity: 'normal',
   workMode: 'red-day-off',
   morningNotifyEnabled: true,
@@ -127,13 +129,23 @@ export const App: React.FC = () => {
     return isDay ? 'light' : 'dark';
   }, [settings.theme, weather]);
 
+  const activeDarkPalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
+
   useEffect(() => {
     document.documentElement.setAttribute('data-tone', resolvedTone);
+    document.documentElement.setAttribute('data-dark-palette', activeDarkPalette);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const darkHex: Record<DarkPalette, string> = {
+      'warm-slate': '#1b1a18',
+      forest: '#0d1714',
+      'dusk-plum': '#17131e',
+      obsidian: '#0b0b0c',
+      midnight: '#0e1624',
+    };
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTone === 'dark' ? '#0e1624' : '#d7e8f8');
+      metaTheme.setAttribute('content', resolvedTone === 'dark' ? darkHex[activeDarkPalette] : '#d7e8f8');
     }
-  }, [resolvedTone]);
+  }, [resolvedTone, activeDarkPalette]);
 
   const handlePreviewLiveBanner = () => {
     if (!weather || !briefing) return;
@@ -175,7 +187,11 @@ export const App: React.FC = () => {
 
   return (
     <>
-      <SkyBackdrop weatherCode={weather?.current.weatherCode ?? 1} resolvedTone={resolvedTone} />
+      <SkyBackdrop
+        weatherCode={weather?.current.weatherCode ?? 1}
+        resolvedTone={resolvedTone}
+        darkPalette={activeDarkPalette}
+      />
 
       <TopNotificationBanner notification={banner} onDismiss={() => setBanner(null)} />
 

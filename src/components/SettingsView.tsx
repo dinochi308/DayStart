@@ -11,7 +11,7 @@ import {
   Sparkles,
   Thermometer,
 } from 'lucide-react';
-import { ColdSensitivity, ThemeMode, TopBannerNotification, UserSettings } from '../types';
+import { ColdSensitivity, DarkPalette, ThemeMode, TopBannerNotification, UserSettings } from '../types';
 import {
   NotificationPermissionState,
   getNotificationPermission,
@@ -60,6 +60,14 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
       isPreview: true,
     },
   },
+];
+
+const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
+  { id: 'warm-slate', label: '暖岩灰霧', bg: '#262421', accent: '#E3C08D' },
+  { id: 'forest', label: '深邃墨綠', bg: '#15241F', accent: '#7CD4AC' },
+  { id: 'dusk-plum', label: '暮色莓紫', bg: '#241C30', accent: '#D8B4F8' },
+  { id: 'obsidian', label: '純粹曜石黑', bg: '#141416', accent: '#F0F1F4' },
+  { id: 'midnight', label: '靜夜深藍', bg: '#152236', accent: '#5AC8FA' },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -399,6 +407,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {item.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+            <div className="settings-row__info">
+              <span className="settings-row__label">暗色玻璃色調</span>
+              <span className="settings-row__desc">點選即可即時套用深色模式專屬配色</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {DARK_PALETTE_OPTIONS.map((opt) => {
+                const active = (settings.darkPalette ?? 'warm-slate') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      onChange((prev) => ({
+                        ...prev,
+                        darkPalette: opt.id,
+                        theme: prev.theme === 'light' ? 'dark' : prev.theme,
+                      }))
+                    }
+                    className="secondary-btn"
+                    style={{
+                      padding: '8px 13px',
+                      borderColor: active ? opt.accent : undefined,
+                      boxShadow: active ? `0 0 0 1.5px ${opt.accent}` : undefined,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        background: `linear-gradient(135deg, ${opt.bg} 45%, ${opt.accent} 100%)`,
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

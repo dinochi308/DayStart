@@ -2,6 +2,8 @@ export type TabId = 'today' | 'schedule' | 'settings';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
+export type DarkPalette = 'warm-slate' | 'forest' | 'dusk-plum' | 'obsidian' | 'midnight';
+
 export type ColdSensitivity = 'cold' | 'normal' | 'warm';
 
 export type WorkMode = 'red-day-off' | 'shift';
@@ -192,6 +194,7 @@ export interface UserSettings {
   userName: string;
   location: CityLocation;
   theme: ThemeMode;
+  darkPalette?: DarkPalette;
   coldSensitivity: ColdSensitivity;
   workMode: WorkMode;
   morningNotifyEnabled: boolean;
