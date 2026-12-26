@@ -41,10 +41,10 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
   {
     label: '預覽：假日出門日',
     banner: {
-      title: '早安 · 週六 23°',
+      title: '週六放假 · 23°',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '今天是週六不用上班，而且行事曆一整天都空空的！早上微涼 19°C、中午回暖到 24°C，不太會下雨，不用帶傘。穿件薄長袖搭輕外套剛剛好，天氣這麼舒服超適合出門曬曬太陽喔！另外提醒你，明天是元旦，不用上班。',
-      tags: ['週六放假', '19°–24°C', '不用帶傘', '適合出門'],
+      body: '19–24°C 舒適晴朗，搭件薄外套、不用帶傘 🍊',
+      tags: ['19°–24°C', '不用帶傘', '適合出門'],
       accent: 'holiday',
       mood: 'holiday-outing',
       isPreview: true,
@@ -53,10 +53,10 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
   {
     label: '預覽：下雨宅家日',
     banner: {
-      title: '早安 · 今日排休 18°',
+      title: '今日排休 · 16°',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '今天排休不用上班，行事曆也沒有特別安排。多方氣象一致預測上午到傍晚降雨機率高達 85%，而且氣溫偏濕冷（16–19°C）。既然休假沒事，就跟巴拉一起泡溫泉追劇宅在家吧；如果真的要出門，記得穿保暖外套並帶防風傘喔！',
-      tags: ['今日休假', '16°–19°C', '一定要帶防風傘', '適合宅在家'],
+      body: '14–18°C 偏冷有雨，穿厚外套、安心宅在家 🍊',
+      tags: ['14°–18°C', '記得帶傘', '適合宅在家'],
       accent: 'cozy',
       mood: 'cozy-home',
       isPreview: true,
@@ -65,10 +65,10 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
   {
     label: '預覽：明日節日預告',
     banner: {
-      title: '早安 · 台北市 21° 多雲時晴',
+      title: '台北市 · 21° 多雲時晴',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '今天一般上班日，溫差有 7°C，建議洋蔥式輕保暖穿搭，午後降雨機率 50% 記得包包放把折疊傘。巴拉小提醒：明天是「端午節」，放假不用上班，今晚忙完就能好好開啟連假模式，也別忘了吃顆粽子喔 🍊',
-      tags: ['平日上班', '17°–24°C', '建議帶折疊傘', '明日：端午節'],
+      body: '17–24°C 洋蔥式外套、帶折疊傘；明天端午節 🍊',
+      tags: ['17°–24°C', '帶折疊傘', '明日：端午節'],
       accent: 'holiday',
       mood: 'party',
       isPreview: true,
@@ -105,11 +105,11 @@ const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
 ];
 
 const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
-  { id: 'warm-slate', label: '暖岩灰霧', bg: '#262421', accent: '#E3C08D' },
-  { id: 'forest', label: '深邃墨綠', bg: '#15241F', accent: '#7CD4AC' },
-  { id: 'dusk-plum', label: '暮色莓紫', bg: '#241C30', accent: '#D8B4F8' },
-  { id: 'obsidian', label: '純粹曜石黑', bg: '#141416', accent: '#F0F1F4' },
-  { id: 'midnight', label: '靜夜深藍', bg: '#152236', accent: '#5AC8FA' },
+  { id: 'warm-slate', label: '暖可可暗色', bg: '#1F1B18', accent: '#E89A54' },
+  { id: 'forest', label: '深邃墨綠', bg: '#16201B', accent: '#7DA37E' },
+  { id: 'dusk-plum', label: '暮色莓紫', bg: '#201A29', accent: '#D6B2EE' },
+  { id: 'obsidian', label: '純粹曜石黑', bg: '#1B1918', accent: '#E89A54' },
+  { id: 'midnight', label: '靜夜深藍', bg: '#16202E', accent: '#7AB8E8' },
 ];
 
 const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [

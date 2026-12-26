@@ -13,29 +13,29 @@ interface SkyBackdropProps {
 
 const DARK_PALETTE_SKY: Record<DarkPalette, { bg: string; orb1: string; orb2: string }> = {
   'warm-slate': {
-    bg: 'linear-gradient(155deg, #1b1a18 0%, #262421 55%, #2f2c27 100%)',
-    orb1: 'radial-gradient(circle, rgba(214, 185, 140, 0.42) 0%, rgba(214, 185, 140, 0) 70%)',
-    orb2: 'radial-gradient(circle, rgba(168, 154, 138, 0.30) 0%, rgba(168, 154, 138, 0) 70%)',
+    bg: 'linear-gradient(160deg, #141210 0%, #191512 58%, #1e1915 100%)',
+    orb1: 'radial-gradient(circle, rgba(232, 154, 84, 0.2) 0%, rgba(232, 154, 84, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(168, 140, 114, 0.16) 0%, rgba(168, 140, 114, 0) 70%)',
   },
   forest: {
-    bg: 'linear-gradient(155deg, #0d1714 0%, #15241f 55%, #1c3029 100%)',
-    orb1: 'radial-gradient(circle, rgba(114, 184, 152, 0.36) 0%, rgba(114, 184, 152, 0) 70%)',
-    orb2: 'radial-gradient(circle, rgba(196, 178, 130, 0.22) 0%, rgba(196, 178, 130, 0) 70%)',
+    bg: 'linear-gradient(155deg, #111714 0%, #16201b 55%, #1a2620 100%)',
+    orb1: 'radial-gradient(circle, rgba(125, 163, 126, 0.24) 0%, rgba(125, 163, 126, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(196, 174, 134, 0.16) 0%, rgba(196, 174, 134, 0) 70%)',
   },
   'dusk-plum': {
-    bg: 'linear-gradient(155deg, #17131e 0%, #241c30 55%, #302238 100%)',
-    orb1: 'radial-gradient(circle, rgba(194, 148, 224, 0.38) 0%, rgba(194, 148, 224, 0) 70%)',
-    orb2: 'radial-gradient(circle, rgba(232, 160, 154, 0.26) 0%, rgba(232, 160, 154, 0) 70%)',
+    bg: 'linear-gradient(155deg, #17131c 0%, #201a29 55%, #271f30 100%)',
+    orb1: 'radial-gradient(circle, rgba(194, 148, 224, 0.24) 0%, rgba(194, 148, 224, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(232, 154, 134, 0.18) 0%, rgba(232, 154, 134, 0) 70%)',
   },
   obsidian: {
-    bg: 'linear-gradient(155deg, #0b0b0c 0%, #141416 55%, #1d1d20 100%)',
-    orb1: 'radial-gradient(circle, rgba(220, 224, 232, 0.22) 0%, rgba(220, 224, 232, 0) 70%)',
-    orb2: 'radial-gradient(circle, rgba(140, 144, 154, 0.18) 0%, rgba(140, 144, 154, 0) 70%)',
+    bg: 'linear-gradient(160deg, #121110 0%, #171514 55%, #1c1917 100%)',
+    orb1: 'radial-gradient(circle, rgba(232, 154, 84, 0.15) 0%, rgba(232, 154, 84, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(168, 156, 146, 0.12) 0%, rgba(168, 156, 146, 0) 70%)',
   },
   midnight: {
-    bg: 'linear-gradient(160deg, #0e1624 0%, #182538 55%, #1d2b40 100%)',
-    orb1: 'radial-gradient(circle, rgba(114, 152, 206, 0.34) 0%, rgba(114, 152, 206, 0) 70%)',
-    orb2: 'radial-gradient(circle, rgba(90, 120, 162, 0.28) 0%, rgba(90, 120, 162, 0) 70%)',
+    bg: 'linear-gradient(160deg, #101620 0%, #16202e 55%, #1b2738 100%)',
+    orb1: 'radial-gradient(circle, rgba(122, 184, 232, 0.22) 0%, rgba(122, 184, 232, 0) 70%)',
+    orb2: 'radial-gradient(circle, rgba(232, 154, 84, 0.12) 0%, rgba(232, 154, 84, 0) 70%)',
   },
 };
 

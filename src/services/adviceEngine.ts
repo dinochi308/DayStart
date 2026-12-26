@@ -232,9 +232,9 @@ export function buildMorningBriefing(
   dayStatus: DayWorkStatus,
   sensitivity: ColdSensitivity,
   userName: string,
-  mascotName = '巴拉'
+  _mascotName = '巴拉'
 ): MorningBriefing {
-  const mName = mascotName.trim() || '巴拉';
+  void _mascotName;
   const now = new Date();
   const hour = now.getHours();
   const namePart = userName.trim() ? `${userName.trim()}，` : '';
@@ -258,7 +258,7 @@ export function buildMorningBriefing(
   const umbrella = buildUmbrellaAdvice(weather);
   const outing = buildOutingAdvice(weather, dayStatus);
 
-  const { morning, noon, evening } = getTimeSegmentTemps(weather);
+  const { morning, noon } = getTimeSegmentTemps(weather);
   const skyDesc = weatherCodeToZh(weather.today.weatherCode).label;
 
   // Day-off banner text using the actual holiday/day name (no generic "紅休")
@@ -290,72 +290,70 @@ export function buildMorningBriefing(
     tomorrowHolidayHighlight = `明天一樣是${tomorrowHoliday?.name || '週末'}不用上班，今晚可以繼續慢慢享受假期！`;
   }
 
-  // Compose natural, caring, humanized morning paragraph
-  const parts: string[] = [];
-
-  // 1. Work/Rest opener using exact holiday/day name
+  // Compose crisp 1–2 line summary for Today's Morning Whisper card (no redundant long essay!)
   const todayHolidayLabel = dayStatus.holiday?.name || '假日';
-  if (dayStatus.isOffWork && dayStatus.isFreeAllDay) {
-    parts.push(
-      dayStatus.isRedDay
-        ? `今天是${todayHolidayLabel}不用上班，而且行事曆一整天都空空的，可以像${mName}一樣慢慢賴床、照自己的步調過喔 🍊`
-        : `今天${dayStatus.shift?.customLabel || '休假'}不用上班，行事曆也沒有特別安排，好好享受這份悠閒吧 🍊`
-    );
-  } else if (dayStatus.isOffWork && dayStatus.events.length > 0) {
-    const firstEv = dayStatus.events[0];
-    parts.push(
-      `今天是${dayStatus.isRedDay ? todayHolidayLabel : '休假日'}不用上班，${mName}看到行事曆上有「${firstEv.title}」${
-        firstEv.startTime ? `（${firstEv.startTime}）` : ''
-      }${dayStatus.events.length > 1 ? `等 ${dayStatus.events.length} 個行程` : ''}。`
-    );
-  } else if (dayStatus.shift) {
-    parts.push(`今天排班是${dayStatus.reasonTitle}，${mName}先幫你打打氣，加油喔！`);
-  } else if (dayStatus.holiday?.isMakeupWorkday) {
-    parts.push(`今天是補行上班日，${mName}遞給你一顆元氣小橘子加油打氣 🍊`);
-  }
+  const tempRange = `${weather.today.minTemp}–${weather.today.maxTemp}°C`;
+  const tempFeel =
+    weather.today.maxTemp <= 15
+      ? '偏冷'
+      : weather.today.maxTemp <= 19
+        ? '微涼偏冷'
+        : weather.today.maxTemp <= 26
+          ? '舒適宜人'
+          : weather.today.maxTemp <= 30
+            ? '偏暖'
+            : '炎熱';
 
-  // 2. Weather rhythm + temp swing
-  const tempSentence =
-    Math.abs(noon - morning) >= 6
-      ? `${weather.location.name}今天${skyDesc}，早上約 ${morning}°C、中午會升到 ${noon}°C，晚上再降回 ${evening}°C，溫差比較有感。`
-      : `${weather.location.name}今天${skyDesc}，氣溫大約落在 ${weather.today.minTemp}–${weather.today.maxTemp}°C，整天變化滿平穩的。`;
-  parts.push(tempSentence);
+  const shortOutfit =
+    weather.today.maxTemp <= 16
+      ? '穿厚外套'
+      : weather.today.maxTemp <= 22
+        ? '洋蔥式搭外套'
+        : weather.today.maxTemp <= 26
+          ? '薄長袖配外套'
+          : '清爽透氣穿搭';
 
-  // 3. Outfit + umbrella in natural phrasing
-  const umbrellaShort =
+  const shortUmbrella =
     umbrella.needed === 'must'
-      ? `降雨機率有 ${weather.today.maxRainProb}%，出門一定要帶傘喔。`
+      ? '記得帶傘'
       : umbrella.needed === 'recommended'
-        ? `${umbrella.peakRainWindow ? `${umbrella.peakRainWindow}` : '部分時段'}有機會飄雨（${weather.today.maxRainProb}%），包包放把折疊傘比較安心。`
-        : `不太會下雨，不用帶傘，輕便出門就好。`;
-  parts.push(`穿搭上建議「${outfit.headline}」，${umbrellaShort}`);
+        ? '帶折疊傘'
+        : '不用帶傘';
 
-  // 4. Going out vs staying home if off & free
-  if (outing.applicable) {
-    parts.push(
-      outing.verdict === 'go-out'
-        ? `既然今日休息無事、天氣又舒服，滿推薦出去走走換個心情！`
-        : outing.verdict === 'stay-home'
-          ? `今天休息又沒安排，外面天氣不太友善，正大光明窩在家裡充電最棒了。`
-          : `今天休假沒行程，想透氣可以挑個室內咖啡廳或展覽，待在家也很愜意。`
-    );
-  }
+  const line1 = dayStatus.isOffWork && dayStatus.isFreeAllDay
+    ? `今天是${dayStatus.isRedDay ? todayHolidayLabel : '休假日'}不用上班、行程也空空的，${tempRange} ${tempFeel}${
+        weather.today.maxRainProb >= 45 ? '有雨' : ''
+      }，${outing.verdict === 'go-out' ? '很適合出門走走 🍊' : outing.verdict === 'stay-home' ? '安心窩在家最舒服 🍊' : '挑個室內小行程或在家放空都很棒 🍊'}`
+    : dayStatus.isOffWork && dayStatus.events.length > 0
+      ? `今天是${dayStatus.isRedDay ? todayHolidayLabel : '休假日'}不用上班，有「${dayStatus.events[0].title}」${
+          dayStatus.events.length > 1 ? `等 ${dayStatus.events.length} 個行程` : ''
+        }；${tempRange} ${tempFeel}，${shortOutfit}、${shortUmbrella} 🍊`
+      : `${weather.location.name}今天 ${tempRange} ${tempFeel}${
+          Math.abs(noon - morning) >= 6 ? '（早晚溫差較大）' : ''
+        }，建議${shortOutfit}、${shortUmbrella} 🍊`;
 
-  // 5. Tomorrow holiday note
-  if (tomorrowHolidayHighlight) {
-    parts.push(tomorrowHolidayHighlight);
-  }
+  const line2 =
+    tomorrowHoliday && tomorrowHoliday.category !== 'weekend'
+      ? tomorrowHoliday.isRedDay
+        ? `明天是「${tomorrowHoliday.name}」放假不用上班，今晚可以好好放鬆！`
+        : `小提醒：明天是「${tomorrowHoliday.name}」${tomorrowHoliday.note ? `，${tomorrowHoliday.note}。` : '！'}`
+      : '';
 
+  const humanSummary = line2 ? `${line1} ${line2}` : line1;
+
+  // Concise top banner title (e.g. "週日放假 · 10°" or "台北市 · 21° 多雲時晴")
   const shortTitle = dayStatus.isOffWork
-    ? `${greeting} · ${dayStatus.isRedDay ? todayHolidayLabel : '今日休假'} ${Math.round(weather.current.temp)}°`
-    : `${greeting} · ${weather.location.name} ${Math.round(weather.current.temp)}° ${skyDesc}`;
+    ? `${dayStatus.isRedDay ? `${todayHolidayLabel}放假` : '今日休假'} · ${Math.round(weather.current.temp)}°`
+    : dayStatus.shift
+      ? `${dayStatus.shift.customLabel || dayStatus.reasonTitle.split(' · ')[0]} · ${Math.round(weather.current.temp)}° ${skyDesc}`
+      : `${weather.location.name} · ${Math.round(weather.current.temp)}° ${skyDesc}`;
 
   return {
     id: `brief-${todayKey}-${now.getHours()}${now.getMinutes()}`,
     generatedAt: now.toISOString(),
     greeting,
     shortTitle,
-    humanSummary: parts.join(' '),
+    humanSummary,
     tomorrowHolidayHighlight,
     redDayBannerText,
     outfit,
@@ -374,18 +372,61 @@ export function briefingToTopBanner(
   mascotName = '巴拉'
 ): TopBannerNotification {
   const mName = mascotName.trim() || '巴拉';
-  const tags: string[] = [];
-  if (briefing.dayStatus.isOffWork) {
-    const dayName = briefing.dayStatus.holiday?.name || '今日休假';
-    tags.push(briefing.dayStatus.isRedDay ? `${dayName}放假` : '今日休假');
-  } else if (briefing.dayStatus.shift) {
-    tags.push(briefing.dayStatus.reasonTitle);
+
+  // Crisp, single-line notification body (15–22 chars, never truncated!)
+  const tempRange = `${weather.today.minTemp}–${weather.today.maxTemp}°C`;
+  const skyShort =
+    weather.today.maxRainProb >= 65
+      ? '有雨'
+      : weather.today.maxRainProb >= 40
+        ? '微雨'
+        : weather.today.weatherCode <= 1
+          ? '晴朗'
+          : '多雲';
+  const feelShort =
+    weather.today.maxTemp <= 15
+      ? '偏冷'
+      : weather.today.maxTemp <= 19
+        ? '微涼'
+        : weather.today.maxTemp <= 26
+          ? '舒適'
+          : weather.today.maxTemp <= 30
+            ? '偏暖'
+            : '炎熱';
+  const wearShort =
+    weather.today.maxTemp <= 16
+      ? '穿厚外套'
+      : weather.today.maxTemp <= 22
+        ? '洋蔥式外套'
+        : weather.today.maxTemp <= 26
+          ? '搭件薄外套'
+          : '輕薄短袖';
+  const umbShort =
+    briefing.umbrella.needed === 'must'
+      ? '記得帶傘'
+      : briefing.umbrella.needed === 'recommended'
+        ? '帶折疊傘'
+        : '不用帶傘';
+
+  let bannerBody = `${tempRange} ${feelShort}${skyShort}，${wearShort}、${umbShort} 🍊`;
+  if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
+    bannerBody = `${tempRange} ${wearShort}、${umbShort}；明天${briefing.tomorrowHoliday.name} 🍊`;
   }
 
+  // Keep only the 3 most critical non-redundant tags (never repeat title!)
+  const tags: string[] = [];
   tags.push(`${weather.today.minTemp}°–${weather.today.maxTemp}°C`);
-  tags.push(briefing.umbrella.label);
+  tags.push(
+    briefing.umbrella.needed === 'none'
+      ? '不用帶傘'
+      : briefing.umbrella.needed === 'must'
+        ? '記得帶傘'
+        : '帶折疊傘'
+  );
 
-  if (briefing.outing.applicable) {
+  if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
+    tags.push(`明日：${briefing.tomorrowHoliday.name}`);
+  } else if (briefing.outing.applicable) {
     tags.push(
       briefing.outing.verdict === 'go-out'
         ? '適合出門'
@@ -393,10 +434,8 @@ export function briefingToTopBanner(
           ? '適合宅在家'
           : '室內輕出門'
     );
-  }
-
-  if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
-    tags.push(`明日：${briefing.tomorrowHoliday.name}`);
+  } else {
+    tags.push(wearShort);
   }
 
   let accent: TopBannerNotification['accent'] = 'sky';
@@ -444,8 +483,8 @@ export function briefingToTopBanner(
     id: `${briefing.id}-${Date.now()}`,
     title: briefing.shortTitle,
     subtitle: isPreview ? `${mName}小精靈 · 剛剛` : `${mName}早安提醒 · ${hh}:${mm}`,
-    body: briefing.humanSummary,
-    tags: tags.slice(0, 4),
+    body: bannerBody,
+    tags: tags.slice(0, 3),
     timestamp: `${hh}:${mm}`,
     accent,
     mood,

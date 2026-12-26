@@ -147,11 +147,11 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute('data-dark-palette', activeDarkPalette);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     const darkHex: Record<DarkPalette, string> = {
-      'warm-slate': '#1b1a18',
-      forest: '#0d1714',
-      'dusk-plum': '#17131e',
-      obsidian: '#0b0b0c',
-      midnight: '#0e1624',
+      'warm-slate': '#141210',
+      forest: '#111714',
+      'dusk-plum': '#17131c',
+      obsidian: '#121110',
+      midnight: '#101620',
     };
     if (metaTheme) {
       metaTheme.setAttribute('content', resolvedTone === 'dark' ? darkHex[activeDarkPalette] : '#fff6db');

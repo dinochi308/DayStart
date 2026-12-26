@@ -84,9 +84,7 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
             </div>
 
             <h3 className="top-banner__title">{notification.title}</h3>
-            <p className={`top-banner__body ${expanded ? '' : 'top-banner__body--clamped'}`}>
-              {notification.body}
-            </p>
+            <p className="top-banner__body">{notification.body}</p>
 
             {notification.tags.length > 0 && (
               <div className="top-banner__tags">
