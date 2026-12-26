@@ -115,7 +115,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleStretchYawn = () => {
     setCapyAction('yawning');
     setActionNonce((n) => n + 1);
-    setPetBubble(`啊～～伸個大懶腰，全身都鬆開了 🍊✨`);
+    setPetBubble(`啊～～張大嘴巴伸個大懶腰，全身都鬆開了 🍊✨`);
+  };
+
+  const handleWaveHello = () => {
+    setCapyAction('wave');
+    setActionNonce((n) => n + 1);
+    setPetBubble(`嗨嗨～${mName}在跟你揮手手喔！今天也要順順利利 🐾`);
   };
 
   const handleCycleOutfit = () => {
@@ -233,8 +239,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <div className="capy-podium">
               <CapybaraMascot
                 mood={capyMood}
-                size={136}
+                size={142}
                 interactive
+                autonomous
                 action={capyAction}
                 actionNonce={actionNonce}
                 onPet={handlePetCapy}
@@ -244,6 +251,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button type="button" className="capy-mini-btn" onClick={handlePetCapy}>
                 摸摸頭
               </button>
+              <button type="button" className="capy-mini-btn" onClick={handleWaveHello}>
+                揮手手 🐾
+              </button>
               <button type="button" className="capy-mini-btn" onClick={handleFeedOrange}>
                 餵菜菜 🥬
               </button>
@@ -251,7 +261,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 伸懶腰
               </button>
               <button type="button" className="capy-mini-btn" onClick={handleCycleOutfit}>
-                換姿勢
+                換造型
               </button>
             </div>
           </div>
