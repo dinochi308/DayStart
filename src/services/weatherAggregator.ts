@@ -55,6 +55,40 @@ export function weatherCodeToZh(code: number): { label: string; group: 'clear' |
   return { label: '多雲', group: 'partly' };
 }
 
+/**
+ * Unified threshold resolver so sky copy NEVER contradicts rain probability:
+ * - rainProb < 15%: strictly clear / partly cloudy / cloudy (never "細雨" / "毛毛雨" / rain)
+ * - 15% <= rainProb <= 40%: wet codes soften to "偶有零星飄雨"
+ * - rainProb > 40%: normal rain / storm labels
+ */
+export function resolveWeatherDisplay(
+  code: number,
+  rainProb: number
+): { label: string; group: 'clear' | 'partly' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'storm' | 'snow' } {
+  const base = weatherCodeToZh(code);
+  const isWetCode = base.group === 'drizzle' || base.group === 'rain' || base.group === 'storm';
+
+  if (rainProb < 15) {
+    if (isWetCode) {
+      return code >= 61 ? { label: '陰天多雲', group: 'cloudy' } : { label: '多雲', group: 'partly' };
+    }
+    return base;
+  }
+
+  if (rainProb <= 40) {
+    if (isWetCode) {
+      return { label: '偶有零星飄雨', group: 'drizzle' };
+    }
+    return base;
+  }
+
+  // rainProb > 40%
+  if (!isWetCode && base.group !== 'snow' && rainProb >= 60) {
+    return { label: '多雲有雨', group: 'rain' };
+  }
+  return base;
+}
+
 function num(val: unknown, fallback = 0): number {
   if (val === null || val === undefined || val === '') return fallback;
   const n = Number(val);

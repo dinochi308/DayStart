@@ -1047,12 +1047,17 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
     let cancelled = false;
     let rafId = 0;
+    const motionMq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
 
     const gridN = size >= 100 ? 12 : 8;
     const startMs = performance.now();
+    let cleanupVisibility: (() => void) | null = null;
 
     // Always load single crisp pose image (eliminates any frame-to-frame size jumping!)
     loadCachedImage(poseInfo.src)
@@ -1067,12 +1072,16 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
         const render = (now: number) => {
           if (cancelled) return;
-          const t = (now - startMs) / 1000;
+          rafId = 0;
+          const reduced = Boolean(motionMq?.matches);
+          const t = reduced ? 0 : (now - startMs) / 1000;
 
           petImpulseRef.current *= 0.955;
           if (petImpulseRef.current < 0.004) petImpulseRef.current = 0;
 
-          const petWave = petImpulseRef.current * Math.sin((1 - petImpulseRef.current) * Math.PI * 2.5 + 0.6);
+          const petWave = reduced
+            ? 0
+            : petImpulseRef.current * Math.sin((1 - petImpulseRef.current) * Math.PI * 2.5 + 0.6);
 
           const pad = size * 0.035;
           const drawSize = size - pad * 2;
@@ -1080,7 +1089,9 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             const v = j / gridN;
             for (let i = 0; i <= gridN; i++) {
               const u = i / gridN;
-              const [du, dv] = deformOriginalPose(u, v, animMode, t, Math.max(0, petWave));
+              const [du, dv] = reduced
+                ? [0, 0]
+                : deformOriginalPose(u, v, animMode, t, Math.max(0, petWave));
               const idx = j * (gridN + 1) + i;
               vx[idx] = pad + (u + du) * drawSize;
               vy[idx] = pad + (v + dv) * drawSize;
@@ -1117,8 +1128,8 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             }
           }
 
-          // Subtle live particles for eating & hot spring
-          if (poseKey === 'eat') {
+          // Subtle live particles for eating & hot spring (skipped in reduced-motion)
+          if (!reduced && poseKey === 'eat') {
             ctx.fillStyle = '#76B55E';
             ctx.strokeStyle = '#5E3A26';
             ctx.lineWidth = 1.2;
@@ -1133,7 +1144,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
               ctx.stroke();
             }
             ctx.globalAlpha = 1;
-          } else if (poseKey === 'onsen') {
+          } else if (!reduced && poseKey === 'onsen') {
             ctx.strokeStyle = 'rgba(255, 252, 244, 0.72)';
             ctx.lineWidth = Math.max(1.5, size * 0.012);
             ctx.lineCap = 'round';
@@ -1155,8 +1166,24 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             setCanvasReady(true);
           }
 
-          rafId = requestAnimationFrame(render);
+          if (!reduced && !document.hidden) {
+            rafId = requestAnimationFrame(render);
+          }
         };
+
+        const handleVisibility = () => {
+          if (document.hidden) {
+            if (rafId) {
+              cancelAnimationFrame(rafId);
+              rafId = 0;
+            }
+          } else if (!cancelled && !motionMq?.matches && !rafId) {
+            rafId = requestAnimationFrame(render);
+          }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibility);
+        cleanupVisibility = () => document.removeEventListener('visibilitychange', handleVisibility);
 
         rafId = requestAnimationFrame(render);
       })
@@ -1164,7 +1191,8 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      cleanupVisibility?.();
     };
   }, [poseKey, animMode, poseInfo.src, isWalking, size]);
 

@@ -195,7 +195,9 @@ export interface OutingAdvice {
 export interface MorningBriefing {
   id: string;
   generatedAt: string;
+  isNightMode: boolean;
   greeting: string;
+  whisperHeaderTitle: string;
   shortTitle: string;
   humanSummary: string;
   tomorrowHolidayHighlight: string | null;
@@ -203,9 +205,12 @@ export interface MorningBriefing {
   outfit: OutfitAdvice;
   umbrella: UmbrellaAdvice;
   outing: OutingAdvice;
+  tomorrowOuting: OutingAdvice;
   dayStatus: DayWorkStatus;
+  tomorrowStatus: DayWorkStatus | null;
   tomorrowHoliday: HolidayInfo | null;
   tomorrowIsRedDay: boolean;
+  heroCapyMood: CapybaraMood;
 }
 
 export interface TopBannerNotification {

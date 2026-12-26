@@ -1,14 +1,15 @@
 import React from 'react';
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun } from 'lucide-react';
 import { HourlyPoint } from '../types';
-import { weatherCodeToZh } from '../services/weatherAggregator';
+import { resolveWeatherDisplay, weatherCodeToZh } from '../services/weatherAggregator';
 
 interface HourlyChartProps {
   points: HourlyPoint[];
 }
 
-export function renderWeatherIcon(code: number, size = 18) {
-  const { group } = weatherCodeToZh(code);
+export function renderWeatherIcon(code: number, size = 18, rainProb?: number) {
+  const { group } =
+    rainProb !== undefined ? resolveWeatherDisplay(code, rainProb) : weatherCodeToZh(code);
   switch (group) {
     case 'clear':
       return <Sun size={size} strokeWidth={1.8} style={{ color: 'var(--accent-amber)' }} />;
@@ -106,9 +107,9 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
               <span className="hour-col__time tabular">
                 {isNow ? '現在' : `${String(p.hour).padStart(2, '0')}:00`}
               </span>
-              {renderWeatherIcon(p.weatherCode, 18)}
+              {renderWeatherIcon(p.weatherCode, 18, p.precipProb)}
               <span className="hour-col__rain tabular">
-                {p.precipProb >= 20 ? `${p.precipProb}%` : ''}
+                {p.precipProb >= 15 ? `${p.precipProb}%` : ''}
               </span>
               <span className="hour-col__temp tabular">{Math.round(p.temp)}°</span>
             </div>

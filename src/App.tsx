@@ -11,7 +11,7 @@ import {
   UserSettings,
 } from './types';
 import { DEFAULT_CITY } from './data/cities';
-import { formatDateKey, syncOfficialTaiwanCalendar } from './data/taiwanHolidays';
+import { addDays, formatDateKey, syncOfficialTaiwanCalendar } from './data/taiwanHolidays';
 import { fetchAggregatedWeather } from './services/weatherAggregator';
 import { resolveDayWorkStatus } from './services/calendarService';
 import { briefingToTopBanner, buildMorningBriefing } from './services/adviceEngine';
@@ -103,10 +103,16 @@ export const App: React.FC = () => {
   }, [loadWeather]);
 
   const todayKey = formatDateKey(new Date());
+  const tomorrowKey = addDays(todayKey, 1);
 
   const todayStatus = useMemo(
     () => resolveDayWorkStatus(todayKey, settings.workMode, shifts, events),
     [todayKey, settings.workMode, shifts, events]
+  );
+
+  const tomorrowStatus = useMemo(
+    () => resolveDayWorkStatus(tomorrowKey, settings.workMode, shifts, events),
+    [tomorrowKey, settings.workMode, shifts, events]
   );
 
   const briefing = useMemo(() => {
@@ -116,9 +122,20 @@ export const App: React.FC = () => {
       todayStatus,
       settings.coldSensitivity,
       settings.userName,
-      settings.mascotName
+      settings.mascotName,
+      tomorrowStatus
     );
-  }, [weather, todayStatus, settings.coldSensitivity, settings.userName, settings.mascotName]);
+  }, [weather, todayStatus, tomorrowStatus, settings.coldSensitivity, settings.userName, settings.mascotName]);
+
+  // Pause CSS animations automatically when tab/PWA goes to background
+  useEffect(() => {
+    const syncVisibility = () => {
+      document.documentElement.setAttribute('data-page-hidden', document.hidden ? 'true' : 'false');
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
+  }, []);
 
   const emitBanner = useCallback((next: TopBannerNotification) => {
     setBanner(next);
@@ -229,6 +246,7 @@ export const App: React.FC = () => {
     <>
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
+        rainProb={weather?.today.maxRainProb ?? 0}
         resolvedTone={resolvedTone}
         palette={activePalette}
         weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood } from '../types';
-import { weatherCodeToZh } from '../services/weatherAggregator';
+import { resolveWeatherDisplay } from '../services/weatherAggregator';
 import { CapyAction, CapybaraMascot } from './CapybaraMascot';
 
 interface CapybaraPetProps {
@@ -52,17 +52,17 @@ function pickWeatherMatchedRestMood(
   if (!weather) return 'chill' === 'chill' ? 'sunny' : 'sunny';
 
   const temp = weather.current.temp;
-  const { group } = weatherCodeToZh(weather.current.weatherCode);
   const rainProb = weather.today.maxRainProb;
+  const { group } = resolveWeatherDisplay(weather.current.weatherCode, rainProb);
   const wind = weather.current.windSpeed;
   const aqi = weather.current.aqi ?? 40;
 
   const pool: CapybaraMood[] = [];
 
   // 1. Severe / dominant atmospheric cues first
-  if (group === 'storm' || weather.today.weatherCode >= 95) {
+  if (rainProb > 40 && (group === 'storm' || weather.today.weatherCode >= 95)) {
     pool.push('storm', 'storm', 'blanket', 'cozy-home', 'sleepy');
-  } else if (group === 'rain' || group === 'drizzle' || rainProb >= 60) {
+  } else if (rainProb > 40 || group === 'rain') {
     pool.push('rainy', 'rainy', 'cafe', 'blanket', 'cozy-home', 'commute');
   } else if (aqi >= 101) {
     pool.push('air-quality', 'air-quality', 'cafe', 'phone', 'sleepy');
@@ -185,9 +185,13 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     }, 620);
   };
 
-  // Calm, low-energy Shimeji Roaming + Gravity + Pendulum Loop
+  // Calm, low-energy Shimeji Roaming + Gravity + Pendulum Loop (pauses in background & reduced-motion)
   useEffect(() => {
     if (!enabled) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
 
     let rafId = 0;
     let prevNow = performance.now();
@@ -319,8 +323,27 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        prevNow = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [enabled, petSize]);
 
   if (!enabled) return null;

@@ -8,6 +8,7 @@ type RainLevel = 'none' | 'drizzle' | 'rain' | 'heavy' | 'storm';
 interface WeatherEffectsProps {
   enabled: boolean;
   weatherCode: number;
+  rainProb: number;
   resolvedTone: 'light' | 'dark';
   effectPreview: EffectPreview;
 }
@@ -20,11 +21,13 @@ export function getCurrentSeason(date = new Date()): Season {
   return 'winter';
 }
 
-function getRainLevel(code: number, preview: EffectPreview): RainLevel {
+function getRainLevel(code: number, preview: EffectPreview, rainProb: number): RainLevel {
   if (preview === 'light-rain') return 'rain';
   if (preview === 'heavy-storm') return 'storm';
   if (preview !== 'auto') return 'none';
 
+  // Enforce unified < 15% threshold: never rain in auto mode if consensus rain prob < 15%
+  if (rainProb < 15) return 'none';
   if (code >= 95) return 'storm';
   if (code === 65 || code === 82) return 'storm';
   if (code === 63 || code === 81) return 'heavy';
@@ -58,6 +61,7 @@ interface Particle {
 export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
   enabled,
   weatherCode,
+  rainProb,
   resolvedTone,
   effectPreview,
 }) => {
@@ -68,9 +72,15 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const prefersReduced =
-      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    const motionMq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    if (motionMq?.matches) {
+      const clearCtx = canvas.getContext('2d');
+      clearCtx?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -83,7 +93,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         ? effectPreview
         : getCurrentSeason();
 
-    const rainLevel = getRainLevel(weatherCode, effectPreview);
+    const rainLevel = getRainLevel(weatherCode, effectPreview, rainProb);
     const { group } = weatherCodeToZh(weatherCode);
     const isSnowCode = group === 'snow';
     const effectiveSeason: Season = isSnowCode && effectPreview === 'auto' ? 'winter' : activeSeason;
@@ -321,19 +331,60 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       rafId = requestAnimationFrame(draw);
     };
 
-    rafId = requestAnimationFrame(draw);
+    let paused = document.hidden;
+
+    const startLoop = () => {
+      if (paused || motionMq?.matches || rafId) return;
+      rafId = requestAnimationFrame(draw);
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const handleVisibility = () => {
+      paused = document.hidden;
+      if (paused) {
+        stopLoop();
+      } else {
+        if (rainLevel === 'storm') {
+          nextLightningMs = performance.now() + 4500 + Math.random() * 4500;
+        }
+        startLoop();
+      }
+    };
+
+    const handleMotionChange = () => {
+      if (motionMq?.matches) {
+        stopLoop();
+        ctx.clearRect(0, 0, vw, vh);
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    motionMq?.addEventListener?.('change', handleMotionChange);
+
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      motionMq?.removeEventListener?.('change', handleMotionChange);
     };
-  }, [enabled, weatherCode, resolvedTone, effectPreview]);
+  }, [enabled, weatherCode, rainProb, resolvedTone, effectPreview]);
 
   if (!enabled) return null;
 
   return (
     <canvas
       ref={canvasRef}
+      className="weather-fx-canvas"
       aria-hidden="true"
       style={{
         position: 'fixed',
