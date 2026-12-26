@@ -1,10 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { CloudRain, Coffee, Sparkles, Sun, Umbrella, X } from 'lucide-react';
-import { TopBannerNotification } from '../types';
+import { X } from 'lucide-react';
+import { CapybaraMood, TopBannerNotification } from '../types';
+import { CapybaraMascot } from './CapybaraMascot';
 
 interface TopNotificationBannerProps {
   notification: TopBannerNotification | null;
   onDismiss: () => void;
+}
+
+function accentToMood(accent: TopBannerNotification['accent']): CapybaraMood {
+  switch (accent) {
+    case 'rain':
+      return 'rainy';
+    case 'cozy':
+      return 'cozy-home';
+    case 'holiday':
+      return 'holiday-outing';
+    case 'sun':
+      return 'sunny';
+    default:
+      return 'sunny';
+  }
 }
 
 export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
@@ -37,20 +53,7 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
     }, 260);
   };
 
-  const renderIcon = () => {
-    switch (notification.accent) {
-      case 'rain':
-        return <CloudRain size={20} strokeWidth={2} />;
-      case 'sun':
-        return <Sun size={20} strokeWidth={2} />;
-      case 'holiday':
-        return <Sparkles size={20} strokeWidth={2} />;
-      case 'cozy':
-        return <Coffee size={20} strokeWidth={2} />;
-      default:
-        return <Umbrella size={20} strokeWidth={2} />;
-    }
-  };
+  const bannerMood = notification.mood ?? accentToMood(notification.accent);
 
   return (
     <div className="top-banner-host" role="status" aria-live="polite">
@@ -60,13 +63,13 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
         title={expanded ? '點擊收合' : '點擊展開完整通知'}
       >
         <div className="top-banner__row">
-          <div className={`top-banner__icon top-banner__icon--${notification.accent}`}>
-            {renderIcon()}
+          <div className="top-banner__icon">
+            <CapybaraMascot mood={bannerMood} size={46} />
           </div>
 
           <div className="top-banner__content">
             <div className="top-banner__meta">
-              <span className="top-banner__app-label">DayStart 晨光 · {notification.subtitle}</span>
+              <span className="top-banner__app-label">DayStart · {notification.subtitle}</span>
               <button
                 type="button"
                 className="top-banner__close"

@@ -42,7 +42,7 @@ export function useMorningScheduler({
 
     if (settings.notifyOnOpenMorning && lastNotified !== todayKey) {
       const timer = window.setTimeout(() => {
-        const banner = briefingToTopBanner(briefing, weather, false);
+        const banner = briefingToTopBanner(briefing, weather, false, settings.mascotName);
         onEmitBanner(banner);
         if (settings.systemNotifyEnabled) {
           fireSystemNotification(banner);
@@ -52,7 +52,7 @@ export function useMorningScheduler({
       return () => window.clearTimeout(timer);
     }
     return undefined;
-  }, [weather, briefing, settings.morningNotifyEnabled, settings.notifyOnOpenMorning, settings.systemNotifyEnabled, onEmitBanner]);
+  }, [weather, briefing, settings.morningNotifyEnabled, settings.notifyOnOpenMorning, settings.systemNotifyEnabled, settings.mascotName, onEmitBanner]);
 
   // 2. Live 20-second clock check for the scheduled morning time
   useEffect(() => {
@@ -70,7 +70,7 @@ export function useMorningScheduler({
 
       // Fire if we're within the scheduled minute window (or just passed it within 15 min)
       if (nowMinutes >= targetMinutes && nowMinutes <= targetMinutes + 15) {
-        const banner = briefingToTopBanner(briefing, weather, false);
+        const banner = briefingToTopBanner(briefing, weather, false, settings.mascotName);
         onEmitBanner(banner);
         if (settings.systemNotifyEnabled) {
           fireSystemNotification(banner);
@@ -81,7 +81,7 @@ export function useMorningScheduler({
 
     const interval = window.setInterval(checkSchedule, 20_000);
     return () => window.clearInterval(interval);
-  }, [settings.morningNotifyEnabled, settings.systemNotifyEnabled, targetTimeToday, weather, briefing, onEmitBanner]);
+  }, [settings.morningNotifyEnabled, settings.systemNotifyEnabled, settings.mascotName, targetTimeToday, weather, briefing, onEmitBanner]);
 
   return { targetTimeToday };
 }

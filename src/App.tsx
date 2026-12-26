@@ -28,6 +28,7 @@ import { CityPickerModal } from './components/CityPickerModal';
 
 const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
+  mascotName: '巴拉',
   location: DEFAULT_CITY,
   theme: 'auto',
   darkPalette: 'warm-slate',
@@ -108,8 +109,14 @@ export const App: React.FC = () => {
 
   const briefing = useMemo(() => {
     if (!weather) return null;
-    return buildMorningBriefing(weather, todayStatus, settings.coldSensitivity, settings.userName);
-  }, [weather, todayStatus, settings.coldSensitivity, settings.userName]);
+    return buildMorningBriefing(
+      weather,
+      todayStatus,
+      settings.coldSensitivity,
+      settings.userName,
+      settings.mascotName
+    );
+  }, [weather, todayStatus, settings.coldSensitivity, settings.userName, settings.mascotName]);
 
   const emitBanner = useCallback((next: TopBannerNotification) => {
     setBanner(next);
@@ -151,7 +158,7 @@ export const App: React.FC = () => {
 
   const handlePreviewLiveBanner = () => {
     if (!weather || !briefing) return;
-    const next = briefingToTopBanner(briefing, weather, true);
+    const next = briefingToTopBanner(briefing, weather, true, settings.mascotName);
     setBanner(next);
     if (settings.systemNotifyEnabled) {
       fireSystemNotification(next);
@@ -253,6 +260,8 @@ export const App: React.FC = () => {
               briefing={briefing}
               loading={loadingWeather}
               targetNotifyTime={targetTimeToday}
+              mascotName={settings.mascotName ?? '巴拉'}
+              effectPreview={settings.effectPreview ?? 'auto'}
               onRefresh={loadWeather}
               onPreviewBanner={handlePreviewLiveBanner}
               onOpenSources={() => setSourcesOpen(true)}

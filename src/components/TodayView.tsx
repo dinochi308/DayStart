@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BellRing,
   CalendarHeart,
@@ -10,20 +10,22 @@ import {
   RefreshCw,
   Shirt,
   Sparkles,
-  Sun,
   Umbrella,
   Wind,
 } from 'lucide-react';
-import { AggregatedWeather, MorningBriefing } from '../types';
+import { AggregatedWeather, EffectPreview, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
+import { CapybaraMascot, getCapybaraMoodMeta, resolveCapybaraMood } from './CapybaraMascot';
 
 interface TodayViewProps {
   weather: AggregatedWeather | null;
   briefing: MorningBriefing | null;
   loading: boolean;
   targetNotifyTime: string;
+  mascotName: string;
+  effectPreview: EffectPreview;
   onRefresh: () => void;
   onPreviewBanner: () => void;
   onOpenSources: () => void;
@@ -37,19 +39,46 @@ export const TodayView: React.FC<TodayViewProps> = ({
   briefing,
   loading,
   targetNotifyTime,
+  mascotName,
+  effectPreview,
   onRefresh,
   onPreviewBanner,
   onOpenSources,
   onGoSchedule,
 }) => {
+  const [petCount, setPetCount] = useState(0);
+  const [petBubble, setPetBubble] = useState<string | null>(null);
+  const mName = mascotName.trim() || '巴拉';
+
   if (!weather || !briefing) {
     return (
       <div className="glass-panel glass-card" style={{ padding: 36, alignItems: 'center', textAlign: 'center' }}>
-        <RefreshCw size={24} className="spin" style={{ color: 'var(--accent-blue)' }} />
-        <p className="card-body" style={{ marginTop: 8 }}>正在融合多方氣象與今日行事曆…</p>
+        <CapybaraMascot mood="sunny" size={108} />
+        <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在幫你比對多方氣象與今日行事曆…</p>
       </div>
     );
   }
+
+  const baseMood = resolveCapybaraMood(weather, briefing);
+  const capyMood =
+    effectPreview === 'heavy-storm'
+      ? 'storm'
+      : effectPreview === 'light-rain'
+        ? 'rainy'
+        : effectPreview === 'winter'
+          ? 'cold'
+          : effectPreview === 'summer'
+            ? 'hot'
+            : effectPreview === 'spring'
+              ? 'holiday-outing'
+              : baseMood;
+  const moodMeta = getCapybaraMoodMeta(capyMood, mName);
+
+  const handlePetCapy = () => {
+    const line = moodMeta.petLines[petCount % moodMeta.petLines.length];
+    setPetCount((n) => n + 1);
+    setPetBubble(line);
+  };
 
   const now = new Date();
   const dateLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日 ${WEEKDAYS_ZH[now.getDay()]}`;
@@ -138,17 +167,37 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      {/* ===== Humanized Morning Whisper ===== */}
-      <section className="glass-panel whisper-panel" aria-label="今日晨間問候">
+      {/* ===== Capybara Soul Companion & Humanized Morning Whisper ===== */}
+      <section className="glass-panel whisper-panel" aria-label="水豚小精靈晨間問候">
         <div className="whisper-header">
           <div className="whisper-greeting">
-            <Sun size={18} style={{ color: 'var(--accent-amber)' }} />
-            <span>{briefing.greeting}，這是今天的貼心提醒</span>
+            <span>{briefing.greeting}，{mName}來報到囉 🍊</span>
           </div>
           <span className="whisper-time-hint tabular">每日 {targetNotifyTime} 上方通知</span>
         </div>
 
-        <p className="whisper-text">{briefing.humanSummary}</p>
+        <div className="capy-whisper-layout">
+          <div className="capy-stage">
+            <div className="capy-podium">
+              <CapybaraMascot mood={capyMood} size={108} interactive onPet={handlePetCapy} />
+            </div>
+            <span className="capy-pet-hint">點點 {mName} 摸摸頭</span>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div>
+              <span className="capy-mood-pill">{moodMeta.badge}</span>
+            </div>
+
+            {petBubble && (
+              <div className="capy-pet-bubble" role="status">
+                「{petBubble}」
+              </div>
+            )}
+
+            <p className="whisper-text">{briefing.humanSummary}</p>
+          </div>
+        </div>
 
         <div className="whisper-footer">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -162,7 +211,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
           <button type="button" className="secondary-btn" onClick={onPreviewBanner}>
             <BellRing size={14} />
-            跳出上方早安通知
+            叫 {mName} 跳出上方通知
           </button>
         </div>
       </section>

@@ -27,6 +27,7 @@ import {
   parseICS,
   resolveDayWorkStatus,
 } from '../services/calendarService';
+import { CapybaraMascot } from './CapybaraMascot';
 
 interface ScheduleViewProps {
   workMode: WorkMode;
@@ -467,7 +468,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
             </span>
 
             {selectedStatus.events.length === 0 ? (
-              <div className="subtle-note">這一天目前沒有行程，若休假系統會主動判斷適合出門或宅家。</div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 12px',
+                  borderRadius: 16,
+                  background: 'var(--glass-bg-subtle)',
+                  border: '1px solid var(--glass-border-subtle)',
+                }}
+              >
+                <CapybaraMascot mood={selectedStatus.isOffWork ? 'cozy-home' : 'sunny'} size={44} />
+                <div className="subtle-note">
+                  這天目前空空的喔～若休假，水豚小精靈會自動幫你判斷適合出門散步還是宅家耍廢！
+                </div>
+              </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {selectedStatus.events.map((ev) => (

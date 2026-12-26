@@ -1,5 +1,6 @@
 import {
   AggregatedWeather,
+  CapybaraMood,
   ColdSensitivity,
   DayWorkStatus,
   HolidayInfo,
@@ -230,8 +231,10 @@ export function buildMorningBriefing(
   weather: AggregatedWeather,
   dayStatus: DayWorkStatus,
   sensitivity: ColdSensitivity,
-  userName: string
+  userName: string,
+  mascotName = '巴拉'
 ): MorningBriefing {
+  const mName = mascotName.trim() || '巴拉';
   const now = new Date();
   const hour = now.getHours();
   const namePart = userName.trim() ? `${userName.trim()}，` : '';
@@ -294,20 +297,20 @@ export function buildMorningBriefing(
   if (dayStatus.isOffWork && dayStatus.isFreeAllDay) {
     parts.push(
       dayStatus.isRedDay
-        ? `今天是${dayStatus.holiday?.name || '紅休'}不用上班，而且行事曆一整天都空空的，可以完全照自己的步調過。`
-        : `今天${dayStatus.shift?.customLabel || '休假'}不用上班，行事曆也沒有特別安排，好好享受這份悠閒吧。`
+        ? `今天是${dayStatus.holiday?.name || '紅休'}不用上班，而且行事曆一整天都空空的，可以像${mName}一樣慢慢賴床、照自己的步調過喔 🍊`
+        : `今天${dayStatus.shift?.customLabel || '休假'}不用上班，行事曆也沒有特別安排，好好享受這份悠閒吧 🍊`
     );
   } else if (dayStatus.isOffWork && dayStatus.events.length > 0) {
     const firstEv = dayStatus.events[0];
     parts.push(
-      `今天${dayStatus.isRedDay ? '紅休' : '休假'}不用上班，行事曆上有「${firstEv.title}」${
+      `今天${dayStatus.isRedDay ? '紅休' : '休假'}不用上班，${mName}看到行事曆上有「${firstEv.title}」${
         firstEv.startTime ? `（${firstEv.startTime}）` : ''
       }${dayStatus.events.length > 1 ? `等 ${dayStatus.events.length} 個行程` : ''}。`
     );
   } else if (dayStatus.shift) {
-    parts.push(`今天排班是${dayStatus.reasonTitle}，辛苦了！`);
+    parts.push(`今天排班是${dayStatus.reasonTitle}，${mName}先幫你打打氣，加油喔！`);
   } else if (dayStatus.holiday?.isMakeupWorkday) {
-    parts.push(`今天是補行上班日，先幫你加油打氣！`);
+    parts.push(`今天是補行上班日，${mName}遞給你一顆元氣小橘子加油打氣 🍊`);
   }
 
   // 2. Weather rhythm + temp swing
@@ -366,8 +369,10 @@ export function buildMorningBriefing(
 export function briefingToTopBanner(
   briefing: MorningBriefing,
   weather: AggregatedWeather,
-  isPreview = false
+  isPreview = false,
+  mascotName = '巴拉'
 ): TopBannerNotification {
+  const mName = mascotName.trim() || '巴拉';
   const tags: string[] = [];
   if (briefing.dayStatus.isOffWork) {
     tags.push(briefing.dayStatus.isRedDay ? '紅休不用上班' : '今日休假');
@@ -393,10 +398,32 @@ export function briefingToTopBanner(
   }
 
   let accent: TopBannerNotification['accent'] = 'sky';
-  if (briefing.umbrella.needed === 'must') accent = 'rain';
-  else if (briefing.dayStatus.isOffWork && briefing.outing.verdict === 'stay-home') accent = 'cozy';
-  else if (briefing.dayStatus.isRedDay || briefing.tomorrowHoliday?.isRedDay) accent = 'holiday';
-  else if (weather.today.weatherCode <= 1) accent = 'sun';
+  let mood: CapybaraMood = 'sunny';
+  if (weather.today.weatherCode >= 95) {
+    accent = 'rain';
+    mood = 'storm';
+  } else if (briefing.dayStatus.isOffWork && briefing.outing.verdict === 'stay-home') {
+    accent = 'cozy';
+    mood = 'cozy-home';
+  } else if (briefing.umbrella.needed === 'must' || briefing.umbrella.needed === 'recommended') {
+    accent = 'rain';
+    mood = 'rainy';
+  } else if (weather.today.maxTemp <= 17) {
+    accent = 'sky';
+    mood = 'cold';
+  } else if (weather.today.maxTemp >= 31) {
+    accent = 'sun';
+    mood = 'hot';
+  } else if (briefing.dayStatus.isOffWork && briefing.outing.verdict === 'go-out') {
+    accent = 'holiday';
+    mood = 'holiday-outing';
+  } else if (briefing.dayStatus.isRedDay || briefing.tomorrowHoliday?.isRedDay) {
+    accent = 'holiday';
+    mood = 'holiday-outing';
+  } else if (weather.today.weatherCode <= 1) {
+    accent = 'sun';
+    mood = 'sunny';
+  }
 
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
@@ -405,11 +432,12 @@ export function briefingToTopBanner(
   return {
     id: `${briefing.id}-${Date.now()}`,
     title: briefing.shortTitle,
-    subtitle: isPreview ? '早安通知預覽 · 剛剛' : `晨光早安提醒 · ${hh}:${mm}`,
+    subtitle: isPreview ? `${mName}小精靈 · 剛剛` : `${mName}早安提醒 · ${hh}:${mm}`,
     body: briefing.humanSummary,
     tags: tags.slice(0, 4),
     timestamp: `${hh}:${mm}`,
     accent,
+    mood,
     isPreview,
   };
 }

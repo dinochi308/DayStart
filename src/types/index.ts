@@ -6,6 +6,16 @@ export type DarkPalette = 'warm-slate' | 'forest' | 'dusk-plum' | 'obsidian' | '
 
 export type EffectPreview = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' | 'light-rain' | 'heavy-storm';
 
+export type CapybaraMood =
+  | 'sunny'
+  | 'rainy'
+  | 'storm'
+  | 'cold'
+  | 'hot'
+  | 'cozy-home'
+  | 'holiday-outing'
+  | 'sleepy';
+
 export type ColdSensitivity = 'cold' | 'normal' | 'warm';
 
 export type WorkMode = 'red-day-off' | 'shift';
@@ -189,11 +199,13 @@ export interface TopBannerNotification {
   tags: string[];
   timestamp: string;
   accent: 'sky' | 'sun' | 'rain' | 'holiday' | 'cozy';
+  mood?: CapybaraMood;
   isPreview?: boolean;
 }
 
 export interface UserSettings {
   userName: string;
+  mascotName?: string;
   location: CityLocation;
   theme: ThemeMode;
   darkPalette?: DarkPalette;

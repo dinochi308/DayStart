@@ -11,7 +11,16 @@ import {
   Sparkles,
   Thermometer,
 } from 'lucide-react';
-import { ColdSensitivity, DarkPalette, EffectPreview, ThemeMode, TopBannerNotification, UserSettings } from '../types';
+import {
+  CapybaraMood,
+  ColdSensitivity,
+  DarkPalette,
+  EffectPreview,
+  ThemeMode,
+  TopBannerNotification,
+  UserSettings,
+} from '../types';
+import { CapybaraMascot } from './CapybaraMascot';
 import {
   NotificationPermissionState,
   getNotificationPermission,
@@ -31,10 +40,11 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
     label: '紅休出門日',
     banner: {
       title: '早安 · 今日紅休 23°',
-      subtitle: '情境預覽 · 剛剛',
-      body: '今天是週末紅休不用上班，而且行事曆一整天都空空的！早上微涼 19°C、中午回暖到 24°C，不太會下雨，不用帶傘。穿件薄長袖搭輕外套剛剛好，天氣這麼舒服很適合出門曬曬太陽喔！另外提醒你，明天是元旦（紅休不用上班）。',
+      subtitle: '巴拉小精靈 · 剛剛',
+      body: '今天是週末紅休不用上班，而且行事曆一整天都空空的！早上微涼 19°C、中午回暖到 24°C，不太會下雨，不用帶傘。穿件薄長袖搭輕外套剛剛好，巴拉都戴好草帽了，今天超適合出門曬曬太陽喔！另外提醒你，明天是元旦（紅休不用上班）。',
       tags: ['紅休不用上班', '19°–24°C', '不用帶傘', '適合出門'],
       accent: 'holiday',
+      mood: 'holiday-outing',
       isPreview: true,
     },
   },
@@ -42,10 +52,11 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
     label: '下雨宅家日',
     banner: {
       title: '早安 · 今日排休 18°',
-      subtitle: '情境預覽 · 剛剛',
-      body: '今天排休不用上班，行事曆也沒有特別安排。多方氣象一致預測上午到傍晚降雨機率高達 85%，而且氣溫偏濕冷（16–19°C）。既然休假沒事，就安心待在家泡杯熱茶追劇吧；如果真的要出門，記得穿保暖外套並帶防風傘喔！',
+      subtitle: '巴拉小精靈 · 剛剛',
+      body: '今天排休不用上班，行事曆也沒有特別安排。多方氣象一致預測上午到傍晚降雨機率高達 85%，而且氣溫偏濕冷（16–19°C）。既然休假沒事，就跟巴拉一起泡溫泉追劇宅在家吧；如果真的要出門，記得穿保暖外套並帶防風傘喔！',
       tags: ['今日休假', '16°–19°C', '一定要帶防風傘', '適合宅在家'],
       accent: 'cozy',
+      mood: 'cozy-home',
       isPreview: true,
     },
   },
@@ -53,13 +64,25 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
     label: '明日節日預告',
     banner: {
       title: '早安 · 台北市 21° 多雲時晴',
-      subtitle: '情境預覽 · 剛剛',
-      body: '今天一般上班日，溫差有 7°C，建議洋蔥式輕保暖穿搭，午後降雨機率 50% 記得包包放把折疊傘。小提醒：明天是「端午節」（紅休不用上班），今晚忙完就能好好開啟連假模式，也別忘了吃顆粽子喔！',
+      subtitle: '巴拉小精靈 · 剛剛',
+      body: '今天一般上班日，溫差有 7°C，建議洋蔥式輕保暖穿搭，午後降雨機率 50% 記得包包放把折疊傘。巴拉小提醒：明天是「端午節」（紅休不用上班），今晚忙完就能好好開啟連假模式，也別忘了吃顆粽子喔 🍊',
       tags: ['平日上班', '17°–24°C', '建議帶折疊傘', '明日：端午節'],
       accent: 'sky',
+      mood: 'rainy',
       isPreview: true,
     },
   },
+];
+
+const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
+  { mood: 'sunny', label: '晴朗頂橘' },
+  { mood: 'rainy', label: '撐傘出門' },
+  { mood: 'storm', label: '雷雨小雨衣' },
+  { mood: 'cold', label: '天冷圍圍巾' },
+  { mood: 'hot', label: '炎夏墨鏡' },
+  { mood: 'cozy-home', label: '休假泡溫泉' },
+  { mood: 'holiday-outing', label: '紅休小草帽' },
+  { mood: 'sleepy', label: '深夜打盹' },
 ];
 
 const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
@@ -247,17 +270,68 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* ===== 2. Personalization & Location ===== */}
+      {/* ===== 2. Capybara Soul Assistant & Personalization ===== */}
       <div>
         <div className="settings-group-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Thermometer size={14} />
-          個人體感與地點
+          水豚精靈與個人偏好
         </div>
         <div className="glass-panel settings-group">
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">稱呼方式</span>
-              <span className="settings-row__desc">讓每天早上的問候更有溫度（留空則直接說早安）</span>
+              <span className="settings-row__label">水豚小精靈的名字</span>
+              <span className="settings-row__desc">幫你的專屬卡比巴拉取個喜歡的名字（預設：巴拉）</span>
+            </div>
+            <input
+              type="text"
+              className="glass-input"
+              style={{ width: 150 }}
+              placeholder="巴拉"
+              value={settings.mascotName ?? '巴拉'}
+              onChange={(e) => onChange((prev) => ({ ...prev, mascotName: e.target.value }))}
+            />
+          </div>
+
+          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+            <div className="settings-row__info">
+              <span className="settings-row__label">卡比巴拉造型圖鑑（依即時天氣與休假自動換裝）</span>
+              <span className="settings-row__desc">每種天氣與放假狀態都會換上不同可愛配件，點點看可以互動喔 🍊</span>
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))',
+                gap: 8,
+                width: '100%',
+              }}
+            >
+              {CAPY_GALLERY.map((item) => (
+                <div
+                  key={item.mood}
+                  style={{
+                    padding: '10px 6px',
+                    borderRadius: 18,
+                    background: 'var(--glass-bg-subtle)',
+                    border: '1px solid var(--glass-border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <CapybaraMascot mood={item.mood} size={58} interactive />
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row__info">
+              <span className="settings-row__label">稱呼你的方式</span>
+              <span className="settings-row__desc">讓水豚每天早上的問候更有溫度（留空則直接說早安）</span>
             </div>
             <input
               type="text"
