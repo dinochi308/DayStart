@@ -2,7 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 
-export type CapyAction = 'idle' | 'happy' | 'eating' | 'yawning' | 'phone' | 'onsen' | 'blanket';
+export type CapyAction =
+  | 'idle'
+  | 'happy'
+  | 'eating'
+  | 'yawning'
+  | 'phone'
+  | 'onsen'
+  | 'blanket'
+  | 'walk'
+  | 'grabbed';
 
 interface CapybaraMascotProps {
   mood: CapybaraMood;
@@ -16,6 +25,7 @@ interface CapybaraMascotProps {
 }
 
 type OriginalPoseKey = 'chill' | 'sleep' | 'phone' | 'onsen' | 'eat' | 'blanket' | 'yawn';
+type MeshAnimMode = OriginalPoseKey | 'walk' | 'grabbed';
 
 // Exclusively uses the 7 exact original illustrations from the user's 2 uploaded images
 const ORIGINAL_POSES: Record<OriginalPoseKey, { src: string; alt: string }> = {
@@ -277,7 +287,7 @@ function drawTexturedTriangle(
 function deformOriginalPose(
   u: number,
   v: number,
-  pose: OriginalPoseKey,
+  pose: MeshAnimMode,
   t: number,
   petWave: number,
   waveBoost: number
@@ -505,6 +515,79 @@ function deformOriginalPose(
       dv -= ((Math.sin(t * 1.9) + 1) * 0.02) * zW;
       break;
     }
+
+    case 'walk': {
+      // Lively waddling step-by-step walking gait on original capy-chill.png!
+      const stride = t * 8.2;
+      const stepL = Math.max(0, Math.sin(stride));
+      const stepR = Math.max(0, Math.sin(stride + Math.PI));
+      const waddle = Math.sin(stride) * 0.11;
+      const hop = Math.abs(Math.sin(stride)) * 0.042;
+
+      // Whole upper body waddles side-to-side & hops on every footstep!
+      const bodyMask = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.85), 2.2));
+      const [bdu, bdv] = addPivotRot(u, v, 0.48, 0.78, waddle, bodyMask);
+      du += bdu;
+      dv += bdv - hop * bodyMask;
+
+      // Left Foot (0.15, 0.82) & Right Foot (0.48, 0.85) visibly stepping high & forward!
+      const footLW = gauss(u, v, 0.16, 0.82, 0.11, 0.11);
+      const footRW = gauss(u, v, 0.48, 0.84, 0.11, 0.11);
+      const [fldu, fldv] = addPivotRot(u, v, 0.24, 0.78, -0.45 * stepL, footLW);
+      const [frdu, frdv] = addPivotRot(u, v, 0.54, 0.78, 0.45 * stepR, footRW);
+      du += fldu + frdu + (stepL - 0.3) * 0.032 * footLW - (stepR - 0.3) * 0.032 * footRW;
+      dv += fldv + frdv - stepL * 0.055 * footLW - stepR * 0.055 * footRW;
+
+      // Left & Right Paws swinging enthusiastically in opposite walking phase!
+      const pawLW = gauss(u, v, 0.31, 0.62, 0.1, 0.1);
+      const pawRW = gauss(u, v, 0.49, 0.63, 0.11, 0.1);
+      const [pldu, pldv] = addPivotRot(u, v, 0.27, 0.54, Math.sin(stride + Math.PI) * 0.38, pawLW);
+      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.57, Math.sin(stride) * 0.38, pawRW);
+      du += pldu + prdu;
+      dv += pldv + prdv;
+
+      // Tangerine & Ears bouncing joyfully with follow-through!
+      const yuzuW = gauss(u, v, 0.51, 0.14, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.51, 0.22, Math.sin(stride - 0.6) * 0.24, yuzuW);
+      du += ydu;
+      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.025 * yuzuW;
+      break;
+    }
+
+    case 'grabbed': {
+      // Shimeji picked-up dangling pose on original capy-yawn.png!
+      // Body hangs elongated vertically from scruff while arms flail & feet kick fast in mid-air!
+      const flail = t * 14.5;
+
+      // Gentle gravity hang stretch below neck
+      if (v > 0.32) {
+        dv += (v - 0.32) * 0.095;
+        du += (u - 0.52) * -0.055 * Math.min(1, (v - 0.32) * 1.6);
+      }
+
+      // Left & Right raised arms flailing cutely!
+      const armLW = gauss(u, v, 0.31, 0.48, 0.14, 0.14);
+      const armRW = gauss(u, v, 0.83, 0.51, 0.14, 0.14);
+      const [aldu, aldv] = addPivotRot(u, v, 0.42, 0.56, Math.sin(flail) * 0.34, armLW);
+      const [ardu, ardv] = addPivotRot(u, v, 0.72, 0.58, Math.sin(flail + Math.PI) * 0.34, armRW);
+      du += aldu + ardu;
+      dv += aldv + ardv;
+
+      // Left & Right dangling feet kicking frantically in mid-air!
+      const footLW = gauss(u, v, 0.27, 0.82, 0.11, 0.11);
+      const footRW = gauss(u, v, 0.58, 0.84, 0.11, 0.11);
+      const [fldu, fldv] = addPivotRot(u, v, 0.34, 0.78, Math.sin(flail * 1.15) * 0.42, footLW);
+      const [frdu, frdv] = addPivotRot(u, v, 0.6, 0.78, Math.sin(flail * 1.15 + Math.PI) * 0.42, footRW);
+      du += fldu + frdu;
+      dv += fldv + frdv;
+
+      // Tangerine wobbling precariously on head!
+      const yuzuW = gauss(u, v, 0.61, 0.22, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.61, 0.28, Math.sin(flail * 0.7) * 0.28, yuzuW);
+      du += ydu;
+      dv += ydv;
+      break;
+    }
   }
 
   return [du, dv];
@@ -605,21 +688,32 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     onPet?.();
   };
 
+  const effectiveAction = activeAction !== 'idle' ? activeAction : action;
+
   const poseKey: OriginalPoseKey =
-    activeAction === 'eating'
+    effectiveAction === 'eating'
       ? 'eat'
-      : activeAction === 'yawning'
+      : effectiveAction === 'yawning' || effectiveAction === 'grabbed'
         ? 'yawn'
-        : activeAction === 'phone'
+        : effectiveAction === 'phone'
           ? 'phone'
-          : activeAction === 'onsen'
+          : effectiveAction === 'onsen'
             ? 'onsen'
-            : activeAction === 'blanket'
+            : effectiveAction === 'blanket'
               ? 'blanket'
-              : autoPoseOverride ?? moodToOriginalPose(mood);
+              : effectiveAction === 'walk'
+                ? 'chill'
+                : autoPoseOverride ?? moodToOriginalPose(mood);
+
+  const animMode: MeshAnimMode =
+    effectiveAction === 'walk'
+      ? 'walk'
+      : effectiveAction === 'grabbed'
+        ? 'grabbed'
+        : poseKey;
 
   const poseInfo = ORIGINAL_POSES[poseKey];
-  const isWeatherRainy = (mood === 'rainy' || mood === 'storm') && activeAction === 'idle' && !autoPoseOverride;
+  const isWeatherRainy = (mood === 'rainy' || mood === 'storm') && effectiveAction === 'idle' && !autoPoseOverride;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -668,7 +762,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             const v = j / gridN;
             for (let i = 0; i <= gridN; i++) {
               const u = i / gridN;
-              const [du, dv] = deformOriginalPose(u, v, poseKey, t, Math.max(0, petWave), waveImpulseRef.current);
+              const [du, dv] = deformOriginalPose(u, v, animMode, t, Math.max(0, petWave), waveImpulseRef.current);
               const idx = j * (gridN + 1) + i;
               vx[idx] = pad + (u + du) * drawSize;
               vy[idx] = pad + (v + dv) * drawSize;
@@ -769,7 +863,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [poseKey, poseInfo.src, size, isWeatherRainy]);
+  }, [poseKey, animMode, poseInfo.src, size, isWeatherRainy]);
 
   return (
     <div

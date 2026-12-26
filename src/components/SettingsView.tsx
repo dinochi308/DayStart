@@ -278,6 +278,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-panel settings-group">
           <div className="settings-row">
             <div className="settings-row__info">
+              <span className="settings-row__label">桌面漫步小精靈（可抓起來玩）</span>
+              <span className="settings-row__desc">
+                讓卡比巴拉在畫面底部自由走來走去、吃菜打盹，按住還能把牠抓起來晃來晃去再放下！
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.desktopPetEnabled ?? true}
+              className={`apple-switch ${(settings.desktopPetEnabled ?? true) ? 'apple-switch--on' : ''}`}
+              onClick={() =>
+                onChange((prev) => ({
+                  ...prev,
+                  desktopPetEnabled: !(prev.desktopPetEnabled ?? true),
+                }))
+              }
+            >
+              <span className="apple-switch__knob" />
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row__info">
               <span className="settings-row__label">水豚小精靈的名字</span>
               <span className="settings-row__desc">幫你的專屬卡比巴拉取個喜歡的名字（預設：巴拉）</span>
             </div>

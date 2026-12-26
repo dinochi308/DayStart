@@ -25,6 +25,8 @@ import { ScheduleView } from './components/ScheduleView';
 import { SettingsView } from './components/SettingsView';
 import { MultiSourceModal } from './components/MultiSourceModal';
 import { CityPickerModal } from './components/CityPickerModal';
+import { CapybaraPet } from './components/CapybaraPet';
+import { resolveCapybaraMood } from './components/CapybaraMascot';
 
 const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
@@ -34,6 +36,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   darkPalette: 'warm-slate',
   weatherEffectsEnabled: true,
   effectPreview: 'auto',
+  desktopPetEnabled: true,
   coldSensitivity: 'normal',
   workMode: 'red-day-off',
   morningNotifyEnabled: true,
@@ -344,6 +347,13 @@ export const App: React.FC = () => {
         currentCity={settings.location}
         onSelect={(city) => setSettings((prev) => ({ ...prev, location: city }))}
         onClose={() => setCityPickerOpen(false)}
+      />
+
+      {/* ===== Roaming & Draggable Shimeji Desktop Capybara Pet ===== */}
+      <CapybaraPet
+        enabled={settings.desktopPetEnabled ?? true}
+        mascotName={settings.mascotName ?? '巴拉'}
+        weatherMood={resolveCapybaraMood(weather, briefing)}
       />
     </>
   );

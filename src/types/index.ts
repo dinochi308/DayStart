@@ -212,6 +212,7 @@ export interface UserSettings {
   darkPalette?: DarkPalette;
   weatherEffectsEnabled?: boolean;
   effectPreview?: EffectPreview;
+  desktopPetEnabled?: boolean;
   coldSensitivity: ColdSensitivity;
   workMode: WorkMode;
   morningNotifyEnabled: boolean;
