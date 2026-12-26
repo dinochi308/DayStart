@@ -1,19 +1,20 @@
 import React, { useEffect, useRef } from 'react';
-import { EffectPreview } from '../types';
-import { weatherCodeToZh } from '../services/weatherAggregator';
+import { SeasonKey, WeatherFxPreview } from '../types';
+import { resolveWeatherDisplay } from '../services/weatherAggregator';
 
-type Season = 'spring' | 'summer' | 'autumn' | 'winter';
-type RainLevel = 'none' | 'drizzle' | 'rain' | 'heavy' | 'storm';
+export type DynamicWeatherMode = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 
 interface WeatherEffectsProps {
   enabled: boolean;
   weatherCode: number;
   rainProb: number;
+  currentTemp: number;
+  activeSeason: SeasonKey;
   resolvedTone: 'light' | 'dark';
-  effectPreview: EffectPreview;
+  weatherFxPreview: WeatherFxPreview;
 }
 
-export function getCurrentSeason(date = new Date()): Season {
+export function getCurrentSeason(date = new Date()): SeasonKey {
   const m = date.getMonth() + 1;
   if (m >= 3 && m <= 5) return 'spring';
   if (m >= 6 && m <= 8) return 'summer';
@@ -21,19 +22,32 @@ export function getCurrentSeason(date = new Date()): Season {
   return 'winter';
 }
 
-function getRainLevel(code: number, preview: EffectPreview, rainProb: number): RainLevel {
-  if (preview === 'light-rain') return 'rain';
-  if (preview === 'heavy-storm') return 'storm';
-  if (preview !== 'auto') return 'none';
+export function resolveDynamicWeatherMode(
+  weatherCode: number,
+  rainProb: number,
+  currentTemp: number,
+  activeSeason: SeasonKey,
+  preview: WeatherFxPreview
+): DynamicWeatherMode {
+  if (preview !== 'auto') return preview;
 
-  // Enforce unified < 15% threshold: never rain in auto mode if consensus rain prob < 15%
-  if (rainProb < 15) return 'none';
-  if (code >= 95) return 'storm';
-  if (code === 65 || code === 82) return 'storm';
-  if (code === 63 || code === 81) return 'heavy';
-  if (code === 61 || code === 66 || code === 67 || code === 80) return 'rain';
-  if (code >= 51 && code <= 57) return 'drizzle';
-  return 'none';
+  const { group } = resolveWeatherDisplay(weatherCode, rainProb);
+  if (group === 'storm' || (rainProb > 40 && (weatherCode >= 95 || weatherCode === 65 || weatherCode === 82))) {
+    return 'storm';
+  }
+  if (group === 'rain' || group === 'drizzle' || rainProb > 40) {
+    return 'rain';
+  }
+  if (group === 'snow') {
+    return 'snow';
+  }
+  if (group === 'clear') {
+    return 'clear';
+  }
+  if (activeSeason === 'winter' && currentTemp <= 14) {
+    return 'snow';
+  }
+  return 'cloudy';
 }
 
 interface Drop {
@@ -45,49 +59,43 @@ interface Drop {
   width: number;
 }
 
-interface Particle {
+interface Flake {
   x: number;
   y: number;
   size: number;
   vx: number;
   vy: number;
-  rot: number;
-  vrot: number;
   phase: number;
   alpha: number;
-  color: string;
 }
 
-function drawMapleLeaf(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, -r);
-  ctx.lineTo(r * 0.28, -r * 0.42);
-  ctx.lineTo(r * 0.85, -r * 0.62);
-  ctx.lineTo(r * 0.52, -r * 0.08);
-  ctx.lineTo(r * 0.98, r * 0.2);
-  ctx.lineTo(r * 0.42, r * 0.34);
-  ctx.lineTo(r * 0.52, r * 0.72);
-  ctx.lineTo(r * 0.08, r * 0.45);
-  ctx.lineTo(0, r * 0.92);
-  ctx.lineTo(-r * 0.08, r * 0.45);
-  ctx.lineTo(-r * 0.52, r * 0.72);
-  ctx.lineTo(-r * 0.42, r * 0.34);
-  ctx.lineTo(-r * 0.98, r * 0.2);
-  ctx.lineTo(-r * 0.52, -r * 0.08);
-  ctx.lineTo(-r * 0.85, -r * 0.62);
-  ctx.lineTo(-r * 0.28, -r * 0.42);
-  ctx.closePath();
-  ctx.fill();
+interface CloudBand {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  speed: number;
+  alpha: number;
 }
 
 export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
   enabled,
   weatherCode,
   rainProb,
+  currentTemp,
+  activeSeason,
   resolvedTone,
-  effectPreview,
+  weatherFxPreview,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const mode = resolveDynamicWeatherMode(
+    weatherCode,
+    rainProb,
+    currentTemp,
+    activeSeason,
+    weatherFxPreview
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -98,6 +106,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       typeof window !== 'undefined' && window.matchMedia
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null;
+
     if (motionMq?.matches) {
       const clearCtx = canvas.getContext('2d');
       clearCtx?.clearRect(0, 0, canvas.width, canvas.height);
@@ -107,25 +116,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const activeSeason: Season =
-      effectPreview === 'spring' ||
-      effectPreview === 'summer' ||
-      effectPreview === 'autumn' ||
-      effectPreview === 'winter'
-        ? effectPreview
-        : getCurrentSeason();
-
-    const rainLevel = getRainLevel(weatherCode, effectPreview, rainProb);
-    const { group } = weatherCodeToZh(weatherCode);
-    const isSnowCode = group === 'snow';
-    const effectiveSeason: Season = isSnowCode && effectPreview === 'auto' ? 'winter' : activeSeason;
-    const showSeasonAmbient =
-      rainLevel === 'none' ||
-      effectPreview === 'spring' ||
-      effectPreview === 'summer' ||
-      effectPreview === 'autumn' ||
-      effectPreview === 'winter';
-
+    const isDark = resolvedTone === 'dark';
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let vw = window.innerWidth;
     let vh = window.innerHeight;
@@ -142,134 +133,169 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     };
     window.addEventListener('resize', handleResize);
 
-    // Restrained, delicate, low-opacity rain streaks (never distracting from text)
+    // 1. Rain / Storm drops (density scales cleanly with rainProb when in auto mode)
+    const effectiveRainProb = weatherFxPreview === 'storm' ? 90 : weatherFxPreview === 'rain' ? 65 : rainProb;
     const dropCount =
-      rainLevel === 'storm'
-        ? 58
-        : rainLevel === 'heavy'
-          ? 44
-          : rainLevel === 'rain'
-            ? 30
-            : rainLevel === 'drizzle'
-              ? 18
-              : 0;
+      mode === 'storm'
+        ? 68
+        : mode === 'rain'
+          ? Math.max(22, Math.min(58, Math.round(18 + effectiveRainProb * 0.45)))
+          : 0;
 
     const drops: Drop[] = Array.from({ length: dropCount }, () => {
       const depth = Math.random();
       return {
         x: Math.random() * vw * 1.2 - vw * 0.1,
         y: Math.random() * vh,
-        len: (rainLevel === 'drizzle' ? 11 : 15) + depth * (rainLevel === 'storm' ? 20 : 14),
-        speed: (rainLevel === 'drizzle' ? 5.2 : 8.0) + depth * (rainLevel === 'storm' ? 6.8 : 5.0),
-        alpha: (resolvedTone === 'dark' ? 0.11 : 0.14) + depth * 0.14,
-        width: 0.65 + depth * 0.5,
+        len: (mode === 'storm' ? 18 : 13) + depth * (mode === 'storm' ? 20 : 14),
+        speed: (mode === 'storm' ? 9.5 : 7.0) + depth * (mode === 'storm' ? 6.5 : 4.5),
+        alpha: (isDark ? 0.14 : 0.18) + depth * 0.16,
+        width: 0.7 + depth * 0.55,
       };
     });
 
-    // Ultra-sparse, poetic seasonal motion (ZERO repetitive particle fatigue! Summer has 0 dots.)
-    const seasonColors: Record<Season, string[]> = {
-      spring: resolvedTone === 'dark' ? ['#e6b6c6', '#d8a6b8'] : ['#eeb6c8', '#f6cddb'],
-      summer: [],
-      autumn: resolvedTone === 'dark' ? ['#cf854f', '#ba683c', '#d8a868'] : ['#cc7440', '#b55c34', '#d89b4e'],
-      winter: resolvedTone === 'dark' ? ['#dce6f2', '#ecf2f8'] : ['#ffffff', '#e8f1fa'],
-    };
-
-    const particleCount = showSeasonAmbient
-      ? effectiveSeason === 'winter'
-        ? 18
-        : effectiveSeason === 'spring'
-          ? 8
-          : effectiveSeason === 'autumn'
-            ? 7
-            : 0
-      : 0;
-
-    const particles: Particle[] = Array.from({ length: particleCount }, () => {
-      const palette = seasonColors[effectiveSeason];
+    // 2. Multi-depth soft-focus snowflakes
+    const flakeCount = mode === 'snow' ? 30 : 0;
+    const flakes: Flake[] = Array.from({ length: flakeCount }, () => {
       const depth = Math.random();
       return {
         x: Math.random() * vw,
         y: Math.random() * vh,
-        size:
-          effectiveSeason === 'winter'
-            ? 1.8 + depth * 3.0
-            : effectiveSeason === 'autumn'
-              ? 5.5 + depth * 4.2
-              : 4.2 + depth * 3.2,
-        vx:
-          effectiveSeason === 'winter'
-            ? (Math.random() - 0.35) * 0.2
-            : 0.22 + depth * 0.32,
-        vy:
-          effectiveSeason === 'winter'
-            ? 0.24 + depth * 0.46
-            : 0.32 + depth * 0.42,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.015,
+        size: 1.8 + depth * 3.4,
+        vx: (Math.random() - 0.35) * 0.28,
+        vy: 0.3 + depth * 0.6,
         phase: Math.random() * Math.PI * 2,
-        alpha:
-          effectiveSeason === 'winter'
-            ? (resolvedTone === 'dark' ? 0.16 : 0.26) + depth * 0.28
-            : 0.22 + depth * 0.2,
-        color: palette[Math.floor(Math.random() * palette.length)] ?? '#ffffff',
+        alpha: (isDark ? 0.22 : 0.34) + depth * 0.38,
       };
     });
 
-    // Very soft distant horizon lightning glow (zero eye-straining bright flashes)
+    // 3. Low-contrast soft drifting cloud shadows (cloudy / overcast / fog)
+    const clouds: CloudBand[] =
+      mode === 'cloudy'
+        ? Array.from({ length: 5 }, (_, idx) => ({
+            x: (idx / 5) * (vw + 420) - 200,
+            y: vh * (0.06 + idx * 0.18 + (idx % 2) * 0.04),
+            rx: Math.max(220, vw * (0.24 + (idx % 3) * 0.09)),
+            ry: Math.max(70, vh * (0.08 + (idx % 2) * 0.05)),
+            speed: 0.16 + (idx % 3) * 0.09,
+            alpha: isDark ? 0.11 + (idx % 2) * 0.04 : 0.13 + (idx % 2) * 0.05,
+          }))
+        : [];
+
+    // 4. Restrained distant storm glow
     let distantFlashAlpha = 0;
-    let flashCenterX = vw * 0.72;
-    let nextLightningMs = performance.now() + (rainLevel === 'storm' ? 4200 + Math.random() * 4500 : Infinity);
+    let flashCenterX = vw * 0.65;
+    let nextLightningMs = performance.now() + (mode === 'storm' ? 4800 + Math.random() * 4800 : Infinity);
     let rafId = 0;
 
     const draw = (now: number) => {
       ctx.clearRect(0, 0, vw, vh);
 
-      // Summer gentle breathing sunlight shimmer on upper sky & lower water
-      if (showSeasonAmbient && effectiveSeason === 'summer') {
-        const pulse = 0.82 + 0.18 * Math.sin(now * 0.00075);
-        const r = Math.min(vw, vh) * 0.48;
-        const g = ctx.createRadialGradient(vw * 0.84, vh * 0.1, 0, vw * 0.84, vh * 0.1, r);
-        g.addColorStop(
+      // ===== CLEAR / SUNNY: Diagonal Soft Sunbeams + Warm Breathing Glow =====
+      if (mode === 'clear') {
+        const pulse = 0.78 + 0.22 * Math.sin(now * 0.0009);
+        const sunX = vw * 0.86;
+        const sunY = -vh * 0.06;
+
+        // Warm corner sun halo
+        const haloR = Math.max(vw, vh) * 0.56;
+        const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, haloR);
+        halo.addColorStop(
           0,
-          resolvedTone === 'dark'
-            ? `rgba(168, 206, 240, ${0.08 * pulse})`
-            : `rgba(255, 232, 168, ${0.22 * pulse})`
+          isDark ? `rgba(246, 200, 128, ${0.14 * pulse})` : `rgba(255, 232, 166, ${0.34 * pulse})`
         );
-        g.addColorStop(1, 'rgba(255, 232, 168, 0)');
-        ctx.fillStyle = g;
+        halo.addColorStop(
+          0.45,
+          isDark ? `rgba(236, 178, 108, ${0.05 * pulse})` : `rgba(255, 224, 152, ${0.14 * pulse})`
+        );
+        halo.addColorStop(1, 'rgba(255, 224, 152, 0)');
+        ctx.fillStyle = halo;
         ctx.fillRect(0, 0, vw, vh);
+
+        // 3 gentle diagonal sunbeam rays
+        ctx.save();
+        const rays = [
+          { angle: 0.42, spread: 0.13, sway: 0.015, strength: 1.0 },
+          { angle: 0.64, spread: 0.1, sway: -0.012, strength: 0.78 },
+          { angle: 0.86, spread: 0.12, sway: 0.01, strength: 0.62 },
+        ];
+        const rayLen = Math.hypot(vw, vh) * 0.92;
+        for (const r of rays) {
+          const a = r.angle + Math.sin(now * 0.00055) * r.sway;
+          const x1 = sunX - Math.cos(a - r.spread) * rayLen;
+          const y1 = sunY + Math.sin(a - r.spread) * rayLen;
+          const x2 = sunX - Math.cos(a + r.spread) * rayLen;
+          const y2 = sunY + Math.sin(a + r.spread) * rayLen;
+          const rg = ctx.createLinearGradient(sunX, sunY, (x1 + x2) / 2, (y1 + y2) / 2);
+          const peak = (isDark ? 0.075 : 0.16) * r.strength * pulse;
+          rg.addColorStop(0, `rgba(255, 240, 196, ${peak})`);
+          rg.addColorStop(0.65, `rgba(255, 234, 178, ${peak * 0.35})`);
+          rg.addColorStop(1, 'rgba(255, 234, 178, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(sunX, sunY);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
-      // Soft distant storm glow (restrained, never blinding)
-      if (rainLevel === 'storm') {
+      // ===== CLOUDY / OVERCAST: Slow Low-Contrast Soft Drifting Cloud Shadows =====
+      if (mode === 'cloudy') {
+        for (const c of clouds) {
+          c.x += c.speed;
+          if (c.x - c.rx > vw + 80) c.x = -c.rx - 80;
+
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(1, c.ry / c.rx);
+          const cg = ctx.createRadialGradient(0, 0, c.rx * 0.08, 0, 0, c.rx);
+          if (isDark) {
+            cg.addColorStop(0, `rgba(176, 194, 216, ${c.alpha})`);
+            cg.addColorStop(1, 'rgba(176, 194, 216, 0)');
+          } else {
+            cg.addColorStop(0, `rgba(116, 134, 156, ${c.alpha})`);
+            cg.addColorStop(1, 'rgba(116, 134, 156, 0)');
+          }
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(0, 0, c.rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ===== STORM: Low-Frequency Restrained Distant Lightning Glow =====
+      if (mode === 'storm') {
         if (now >= nextLightningMs) {
-          distantFlashAlpha = resolvedTone === 'dark' ? 0.14 : 0.18;
-          flashCenterX = vw * (0.25 + Math.random() * 0.55);
-          nextLightningMs = now + 6200 + Math.random() * 5800;
+          distantFlashAlpha = isDark ? 0.15 : 0.18;
+          flashCenterX = vw * (0.24 + Math.random() * 0.56);
+          nextLightningMs = now + 6800 + Math.random() * 6400;
         }
         if (distantFlashAlpha > 0.005) {
           const r = Math.max(vw, vh) * 0.55;
-          const fg = ctx.createRadialGradient(flashCenterX, vh * 0.12, 0, flashCenterX, vh * 0.12, r);
-          fg.addColorStop(0, `rgba(224, 234, 248, ${distantFlashAlpha})`);
-          fg.addColorStop(1, 'rgba(224, 234, 248, 0)');
+          const fg = ctx.createRadialGradient(flashCenterX, vh * 0.1, 0, flashCenterX, vh * 0.1, r);
+          fg.addColorStop(0, `rgba(226, 236, 250, ${distantFlashAlpha})`);
+          fg.addColorStop(1, 'rgba(226, 236, 250, 0)');
           ctx.fillStyle = fg;
           ctx.fillRect(0, 0, vw, vh);
-          distantFlashAlpha *= 0.91;
+          distantFlashAlpha *= 0.9;
         }
       }
 
-      // Delicate fine angled rain streaks
+      // ===== RAIN / STORM: Crisp Lightweight Slanted Rain Streaks =====
       if (drops.length > 0) {
         ctx.lineCap = 'round';
-        const windDx = rainLevel === 'storm' ? -2.6 : rainLevel === 'heavy' ? -1.9 : -1.2;
+        const windDx = mode === 'storm' ? -2.8 : -1.45;
         for (const d of drops) {
           ctx.beginPath();
           ctx.moveTo(d.x, d.y);
           ctx.lineTo(d.x + windDx * (d.len / 14), d.y + d.len);
-          ctx.strokeStyle =
-            resolvedTone === 'dark'
-              ? `rgba(204, 218, 234, ${d.alpha})`
-              : `rgba(104, 128, 152, ${d.alpha})`;
+          ctx.strokeStyle = isDark
+            ? `rgba(212, 226, 242, ${d.alpha})`
+            : `rgba(88, 114, 142, ${d.alpha})`;
           ctx.lineWidth = d.width;
           ctx.stroke();
 
@@ -282,48 +308,28 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         }
       }
 
-      // Ultra-sparse poetic seasonal drift
-      for (const p of particles) {
-        p.phase += 0.012;
-        const sway = Math.sin(p.phase) * (effectiveSeason === 'winter' ? 0.32 : 0.36);
-        p.x += p.vx + sway;
-        p.y += p.vy;
-        p.rot += p.vrot;
+      // ===== SNOW: Multi-Depth Soft-Focus Snowflakes =====
+      if (flakes.length > 0) {
+        for (const f of flakes) {
+          f.phase += 0.013;
+          f.x += f.vx + Math.sin(f.phase) * 0.34;
+          f.y += f.vy;
 
-        if (effectiveSeason === 'winter') {
-          if (p.y > vh + 14) {
-            p.y = -10;
-            p.x = Math.random() * vw;
+          if (f.y > vh + 14) {
+            f.y = -10;
+            f.x = Math.random() * vw;
           }
-          if (p.x > vw + 14) p.x = -10;
-          if (p.x < -14) p.x = vw + 10;
+          if (f.x > vw + 14) f.x = -10;
+          if (f.x < -14) f.x = vw + 10;
 
-          const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 1.6);
-          sg.addColorStop(0, p.color);
-          sg.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.globalAlpha = p.alpha;
+          const sg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size * 1.65);
+          sg.addColorStop(0, isDark ? 'rgba(232, 240, 250, 0.92)' : 'rgba(255, 255, 255, 0.96)');
+          sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.globalAlpha = f.alpha;
           ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 1.6, 0, Math.PI * 2);
+          ctx.arc(f.x, f.y, f.size * 1.65, 0, Math.PI * 2);
           ctx.fill();
-        } else {
-          if (p.y > vh + 20 || p.x > vw + 24) {
-            p.y = -18 - Math.random() * 44;
-            p.x = Math.random() * vw - 24;
-          }
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = p.color;
-          if (effectiveSeason === 'spring') {
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            drawMapleLeaf(ctx, p.size);
-          }
-          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -350,7 +356,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       if (paused) {
         stopLoop();
       } else {
-        if (rainLevel === 'storm') {
+        if (mode === 'storm') {
           nextLightningMs = performance.now() + 4500 + Math.random() * 4500;
         }
         startLoop();
@@ -368,7 +374,6 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
 
     document.addEventListener('visibilitychange', handleVisibility);
     motionMq?.addEventListener?.('change', handleMotionChange);
-
     startLoop();
 
     return () => {
@@ -377,23 +382,15 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       motionMq?.removeEventListener?.('change', handleMotionChange);
     };
-  }, [enabled, weatherCode, rainProb, resolvedTone, effectPreview]);
+  }, [enabled, mode, rainProb, resolvedTone, weatherFxPreview]);
 
   if (!enabled) return null;
 
   return (
     <canvas
       ref={canvasRef}
-      className="weather-fx-canvas"
+      className="weather-fx-layer weather-fx-canvas"
       aria-hidden="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-        pointerEvents: 'none',
-        zIndex: 0,
-      }}
     />
   );
 };

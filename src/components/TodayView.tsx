@@ -15,11 +15,12 @@ import {
   Umbrella,
   Wind,
 } from 'lucide-react';
-import { AggregatedWeather, MorningBriefing } from '../types';
+import { AggregatedWeather, MorningBriefing, SeasonKey } from '../types';
 import { resolveWeatherDisplay } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
 import { CapybaraMascot } from './CapybaraMascot';
+import { SeasonCard } from './SeasonCard';
 
 interface TodayViewProps {
   weather: AggregatedWeather | null;
@@ -27,6 +28,8 @@ interface TodayViewProps {
   loading: boolean;
   targetNotifyTime: string;
   mascotName: string;
+  activeSeason: SeasonKey;
+  resolvedTone: 'light' | 'dark';
   onRefresh: () => void;
   onPreviewBanner: () => void;
   onOpenSources: () => void;
@@ -41,6 +44,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   loading,
   targetNotifyTime,
   mascotName,
+  activeSeason,
+  resolvedTone,
   onRefresh,
   onPreviewBanner,
   onOpenSources,
@@ -70,10 +75,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   if (!weather || !briefing) {
     return (
-      <div className="glass-panel glass-card" style={{ padding: 36, alignItems: 'center', textAlign: 'center' }}>
-        <CapybaraMascot mood="thermo" size={112} />
-        <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在拿溫度計幫你比對多方氣象與今日行事曆…</p>
-      </div>
+      <SeasonCard
+        season={activeSeason}
+        resolvedTone={resolvedTone}
+        cardIndex={0}
+        className="today-loading-card"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '16px 0' }}>
+          <CapybaraMascot mood="thermo" size={112} />
+          <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在拿溫度計幫你比對多方氣象與今日行事曆…</p>
+        </div>
+      </SeasonCard>
     );
   }
 
@@ -169,8 +181,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      {/* ===== 2. Clean Minimalist Humanized Whisper (Daytime Today / Nighttime Tomorrow) ===== */}
-      <section className="glass-panel whisper-panel" aria-label={briefing.isNightMode ? '明日預告提醒' : '今日晨間問候'}>
+      {/* ===== 2. Clean Minimalist Humanized Whisper (Card 0) ===== */}
+      <SeasonCard
+        as="section"
+        season={activeSeason}
+        resolvedTone={resolvedTone}
+        cardIndex={0}
+        className="whisper-panel"
+        ariaLabel={briefing.isNightMode ? '明日預告提醒' : '今日晨間問候'}
+      >
         <div className="whisper-header">
           <div className="whisper-greeting">
             {briefing.isNightMode ? (
@@ -219,10 +238,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
             叫 {mName} 跳出上方通知
           </button>
         </div>
-      </section>
+      </SeasonCard>
 
-      {/* ===== 3. Hourly Temperature & Rain Rhythm ===== */}
-      <section id="card-hourly" className="glass-panel glass-card">
+      {/* ===== 3. Hourly Temperature & Rain Rhythm (Card 1 — Even Mirrored) ===== */}
+      <SeasonCard
+        as="section"
+        id="card-hourly"
+        season={activeSeason}
+        resolvedTone={resolvedTone}
+        cardIndex={1}
+      >
         <div className="card-kicker">
           <span className="card-kicker__left">
             <Droplets size={15} style={{ color: 'var(--accent-blue)' }} />
@@ -263,14 +288,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </span>
           </div>
         </div>
-      </section>
+      </SeasonCard>
 
-      {/* ===== 4. Core Bento Grid: Outfit + Umbrella & Outing ===== */}
+      {/* ===== 4. Core Bento Grid: Outfit (Card 2) + Umbrella (Card 3) & Outing (Card 4) ===== */}
       <div className="bento-grid">
-        {/* Outfit Guidance */}
-        <article
+        <SeasonCard
+          as="article"
           id="card-outfit"
-          className={`glass-panel glass-card ${highlightedId === 'card-outfit' ? 'card-highlight-pulse' : ''}`}
+          season={activeSeason}
+          resolvedTone={resolvedTone}
+          cardIndex={2}
+          className={highlightedId === 'card-outfit' ? 'card-highlight-pulse' : ''}
         >
           <div className="card-kicker">
             <span className="card-kicker__left">
@@ -305,13 +333,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
             ))}
           </div>
-        </article>
+        </SeasonCard>
 
-        {/* Right Column: Umbrella + Free-Day Outing */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <article
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <SeasonCard
+            as="article"
             id="card-umbrella"
-            className={`glass-panel glass-card ${highlightedId === 'card-umbrella' ? 'card-highlight-pulse' : ''}`}
+            season={activeSeason}
+            resolvedTone={resolvedTone}
+            cardIndex={3}
+            className={highlightedId === 'card-umbrella' ? 'card-highlight-pulse' : ''}
           >
             <div className="card-kicker">
               <span className="card-kicker__left">
@@ -324,11 +355,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
             <h2 className="card-title">{briefing.umbrella.label}</h2>
             <p className="card-body">{briefing.umbrella.detail}</p>
-          </article>
+          </SeasonCard>
 
-          <article
+          <SeasonCard
+            as="article"
             id="card-outing"
-            className={`glass-panel glass-card ${briefing.isNightMode ? 'glass-card--night-muted' : ''}`}
+            season={activeSeason}
+            resolvedTone={resolvedTone}
+            cardIndex={4}
+            className={briefing.isNightMode ? 'glass-card--night-muted' : ''}
           >
             <div className="card-kicker">
               <span className="card-kicker__left">
@@ -391,12 +426,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 )}
               </>
             )}
-          </article>
+          </SeasonCard>
         </div>
       </div>
 
-      {/* ===== 5. Tomorrow Holiday & Weather Preview ===== */}
-      <section id="card-tomorrow" className="glass-panel glass-card">
+      {/* ===== 5. Tomorrow Holiday & Weather Preview (Card 5 — Even Mirrored) ===== */}
+      <SeasonCard
+        as="section"
+        id="card-tomorrow"
+        season={activeSeason}
+        resolvedTone={resolvedTone}
+        cardIndex={5}
+      >
         <div className="card-kicker">
           <span className="card-kicker__left">
             <CalendarHeart size={15} style={{ color: 'var(--accent-red)' }} />
@@ -480,7 +521,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </>
         )}
-      </section>
+      </SeasonCard>
     </div>
   );
 };

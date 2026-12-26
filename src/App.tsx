@@ -5,10 +5,12 @@ import {
   CalendarEvent,
   CalendarSubscription,
   DarkPalette,
+  SeasonKey,
   ShiftEntry,
   TabId,
   TopBannerNotification,
   UserSettings,
+  WeatherFxPreview,
 } from './types';
 import { DEFAULT_CITY } from './data/cities';
 import { addDays, formatDateKey, syncOfficialTaiwanCalendar } from './data/taiwanHolidays';
@@ -35,6 +37,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   theme: 'light',
   darkPalette: 'warm-slate',
   weatherEffectsEnabled: true,
+  seasonPreview: 'auto',
+  weatherFxPreview: 'auto',
   effectPreview: 'auto',
   desktopPetEnabled: true,
   coldSensitivity: 'normal',
@@ -160,17 +164,29 @@ export const App: React.FC = () => {
 
   const activePalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
 
-  const activeSeason: 'spring' | 'summer' | 'autumn' | 'winter' | 'none' = useMemo(() => {
-    if (!(settings.weatherEffectsEnabled ?? true)) return 'none';
-    const preview = settings.effectPreview ?? 'auto';
-    if (preview === 'spring' || preview === 'summer' || preview === 'autumn' || preview === 'winter') {
-      return preview;
+  const activeSeason: SeasonKey = useMemo(() => {
+    const sp = settings.seasonPreview;
+    if (sp && sp !== 'auto') return sp;
+    // Graceful backward compatibility with saved legacy effectPreview
+    const legacy = settings.effectPreview;
+    if (
+      !sp &&
+      (legacy === 'spring' || legacy === 'summer' || legacy === 'autumn' || legacy === 'winter')
+    ) {
+      return legacy;
     }
     const code = weather?.current.weatherCode ?? 1;
     const isSnowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
     if (isSnowCode) return 'winter';
     return getCurrentSeason();
-  }, [settings.weatherEffectsEnabled, settings.effectPreview, weather]);
+  }, [settings.seasonPreview, settings.effectPreview, weather]);
+
+  const activeWeatherFxPreview: WeatherFxPreview = useMemo(() => {
+    if (settings.weatherFxPreview) return settings.weatherFxPreview;
+    if (settings.effectPreview === 'light-rain') return 'rain';
+    if (settings.effectPreview === 'heavy-storm') return 'storm';
+    return 'auto';
+  }, [settings.weatherFxPreview, settings.effectPreview]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-tone', resolvedTone);
@@ -207,7 +223,8 @@ export const App: React.FC = () => {
       weather,
       true,
       settings.mascotName,
-      settings.effectPreview ?? 'auto'
+      activeWeatherFxPreview,
+      activeSeason
     );
     setBanner(next);
     if (settings.systemNotifyEnabled) {
@@ -249,14 +266,20 @@ export const App: React.FC = () => {
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
         rainProb={weather?.today.maxRainProb ?? 0}
+        currentTemp={weather?.current.temp ?? 20}
         resolvedTone={resolvedTone}
         palette={activePalette}
         activeSeason={activeSeason}
         weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}
-        effectPreview={settings.effectPreview ?? 'auto'}
+        weatherFxPreview={activeWeatherFxPreview}
       />
 
-      <TopNotificationBanner notification={banner} onDismiss={() => setBanner(null)} />
+      <TopNotificationBanner
+        notification={banner}
+        activeSeason={activeSeason}
+        resolvedTone={resolvedTone}
+        onDismiss={() => setBanner(null)}
+      />
 
       <div className="app-shell">
         {/* ===== Minimalist Top Bar ===== */}
@@ -331,6 +354,8 @@ export const App: React.FC = () => {
               loading={loadingWeather}
               targetNotifyTime={targetTimeToday}
               mascotName={settings.mascotName ?? '巴拉'}
+              activeSeason={activeSeason}
+              resolvedTone={resolvedTone}
               onRefresh={loadWeather}
               onPreviewBanner={handlePreviewLiveBanner}
               onOpenSources={() => setSourcesOpen(true)}

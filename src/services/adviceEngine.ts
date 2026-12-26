@@ -4,13 +4,14 @@ import {
   ColdSensitivity,
   DayForecastSummary,
   DayWorkStatus,
-  EffectPreview,
   HolidayInfo,
   MorningBriefing,
   OutingAdvice,
   OutfitAdvice,
+  SeasonKey,
   TopBannerNotification,
   UmbrellaAdvice,
+  WeatherFxPreview,
 } from '../types';
 import { addDays, getHolidayInfo, isOfficialRedDay } from '../data/taiwanHolidays';
 import { resolveWeatherDisplay } from './weatherAggregator';
@@ -516,7 +517,8 @@ export function briefingToTopBanner(
   weather: AggregatedWeather,
   isPreview = false,
   mascotName = '巴拉',
-  effectPreview: EffectPreview = 'auto'
+  weatherFxPreview: WeatherFxPreview = 'auto',
+  activeSeason: SeasonKey = 'winter'
 ): TopBannerNotification {
   const mName = mascotName.trim() || '巴拉';
   const targetDay = briefing.isNightMode ? weather.tomorrow : weather.today;
@@ -613,11 +615,11 @@ export function briefingToTopBanner(
   const isSnowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
 
   let weatherFx: TopBannerNotification['weatherFx'] = 'none';
-  if (effectPreview === 'winter') {
+  if (weatherFxPreview === 'snow' || activeSeason === 'winter') {
     weatherFx = 'winter';
-  } else if (effectPreview === 'light-rain' || effectPreview === 'heavy-storm') {
+  } else if (weatherFxPreview === 'rain' || weatherFxPreview === 'storm') {
     weatherFx = 'rain';
-  } else if (effectPreview === 'summer') {
+  } else if (weatherFxPreview === 'clear') {
     weatherFx = 'sun';
   } else if (!isSnowCode && rainProb > 40) {
     weatherFx = 'rain';

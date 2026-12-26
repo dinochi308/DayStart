@@ -17,10 +17,11 @@ import {
   CapybaraMood,
   ColdSensitivity,
   DarkPalette,
-  EffectPreview,
+  SeasonPreview,
   ThemeMode,
   TopBannerNotification,
   UserSettings,
+  WeatherFxPreview,
 } from '../types';
 import { CapybaraMascot } from './CapybaraMascot';
 import {
@@ -116,44 +117,51 @@ const THEME_PALETTE_OPTIONS: Array<{
 }> = [
   {
     id: 'warm-slate',
-    label: '巴拉暖棕',
+    label: '奶油杏仁',
     light: { bg: '#FDF8EE', accent: '#E0873E', border: 'rgba(138, 92, 56, 0.25)' },
     dark: { bg: '#1F1B18', accent: '#E89A54', border: 'rgba(255, 224, 190, 0.24)' },
   },
   {
     id: 'forest',
-    label: '森林泡湯',
+    label: '抹茶晨霧',
     light: { bg: '#F1F5F0', accent: '#5E8B61', border: 'rgba(54, 88, 59, 0.25)' },
     dark: { bg: '#18201B', accent: '#7DA37E', border: 'rgba(224, 240, 228, 0.24)' },
   },
   {
     id: 'dusk-plum',
-    label: '黃昏微醺',
+    label: '蜜桃奶昔',
     light: { bg: '#FCF2F0', accent: '#D9847F', border: 'rgba(145, 76, 74, 0.25)' },
     dark: { bg: '#201922', accent: '#C292B0', border: 'rgba(245, 224, 240, 0.24)' },
   },
   {
     id: 'midnight',
-    label: '晴空靜夜',
+    label: '晴空雲朵',
     light: { bg: '#F0F5FA', accent: '#5A8BB8', border: 'rgba(54, 92, 132, 0.25)' },
     dark: { bg: '#171D26', accent: '#7CA6D1', border: 'rgba(218, 232, 250, 0.24)' },
   },
   {
     id: 'obsidian',
-    label: '極簡黑白',
+    label: '燕麥極簡',
     light: { bg: '#F4F3F1', accent: '#66625E', border: 'rgba(40, 38, 35, 0.26)' },
     dark: { bg: '#141414', accent: '#D4D4D4', border: 'rgba(255, 255, 255, 0.3)' },
   },
 ];
 
-const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [
+const SEASON_PREVIEW_OPTIONS: Array<{ id: SeasonPreview; label: string }> = [
   { id: 'auto', label: '即時自動' },
-  { id: 'spring', label: '春・樹陰櫻花' },
-  { id: 'summer', label: '夏・水波藍天' },
-  { id: 'autumn', label: '秋・層疊楓葉' },
-  { id: 'winter', label: '冬・積雪雪印' },
-  { id: 'light-rain', label: '細雨特效' },
-  { id: 'heavy-storm', label: '大雨打雷' },
+  { id: 'spring', label: '春・櫻花樹陰' },
+  { id: 'summer', label: '夏・沙灘水波' },
+  { id: 'autumn', label: '秋・楓葉落葉' },
+  { id: 'winter', label: '冬・雪松厚雪' },
+];
+
+const WEATHER_FX_PREVIEW_OPTIONS: Array<{ id: WeatherFxPreview; label: string }> = [
+  { id: 'auto', label: '即時自動' },
+  { id: 'clear', label: '晴天光束' },
+  { id: 'cloudy', label: '多雲雲影' },
+  { id: 'rain', label: '雨天雨絲' },
+  { id: 'storm', label: '雷雨微閃' },
+  { id: 'snow', label: '冬日飄雪' },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -683,11 +691,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label">四季手繪背景與卡片特效</span>
+              <span className="settings-row__desc">
+                自動依季節套用櫻花樹陰、沙灘互動水波、楓葉落葉堆積與雪松 30px 立體厚雪帽，也可隨時切換預覽
+              </span>
+            </div>
+            <div className="palette-grid">
+              {SEASON_PREVIEW_OPTIONS.map((opt) => {
+                const currentSeasonPref: SeasonPreview =
+                  settings.seasonPreview ??
+                  (settings.effectPreview === 'spring' ||
+                  settings.effectPreview === 'summer' ||
+                  settings.effectPreview === 'autumn' ||
+                  settings.effectPreview === 'winter'
+                    ? settings.effectPreview
+                    : 'auto');
+                const active = currentSeasonPref === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      onChange((prev) => ({
+                        ...prev,
+                        seasonPreview: opt.id,
+                      }))
+                    }
+                    className={`option-chip-btn ${active ? 'option-chip-btn--selected' : ''}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">四季空間背景與卡片裝飾</span>
+              <span className="settings-row__label">動態天氣特效</span>
               <span className="settings-row__desc">
-                依春夏秋冬切換樹陰櫻花、水波藍天、層疊楓葉、積雪雪印空間光影與毛玻璃卡片邊緣裝飾
+                依即時天氣自動顯示晴天光束、多雲雲影、雨絲、柔和閃電或冬季飄雪（遵循減少動態設定）
               </span>
             </div>
             <button
@@ -709,20 +754,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {(settings.weatherEffectsEnabled ?? true) && (
             <div className="settings-row settings-row--stacked">
               <div className="settings-row__info">
-                <span className="settings-row__label">背景特效模式 / 預覽</span>
-                <span className="settings-row__desc">平日選「即時自動」即可，也能隨時點選預覽其他季節或雷雨</span>
+                <span className="settings-row__label">動態天氣預覽</span>
+                <span className="settings-row__desc">平日保持「即時自動」即可，也可與任意季節背景疊加測試</span>
               </div>
-              <div className="effect-grid">
-                {EFFECT_PREVIEW_OPTIONS.map((opt) => {
-                  const active = (settings.effectPreview ?? 'auto') === opt.id;
+              <div className="weather-fx-grid">
+                {WEATHER_FX_PREVIEW_OPTIONS.map((opt) => {
+                  const currentFx: WeatherFxPreview =
+                    settings.weatherFxPreview ??
+                    (settings.effectPreview === 'light-rain'
+                      ? 'rain'
+                      : settings.effectPreview === 'heavy-storm'
+                        ? 'storm'
+                        : 'auto');
+                  const active = currentFx === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => onChange((prev) => ({ ...prev, effectPreview: opt.id }))}
-                      className={`option-chip-btn ${opt.id === 'auto' ? 'effect-grid__primary' : ''} ${
-                        active ? 'option-chip-btn--selected' : ''
-                      }`}
+                      onClick={() =>
+                        onChange((prev) => ({
+                          ...prev,
+                          weatherFxPreview: opt.id,
+                        }))
+                      }
+                      className={`option-chip-btn ${active ? 'option-chip-btn--selected' : ''}`}
                     >
                       {opt.label}
                     </button>

@@ -4,6 +4,12 @@ export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export type DarkPalette = 'warm-slate' | 'forest' | 'dusk-plum' | 'obsidian' | 'midnight';
 
+export type SeasonKey = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export type SeasonPreview = 'auto' | SeasonKey;
+
+export type WeatherFxPreview = 'auto' | 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
+
 export type EffectPreview = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' | 'light-rain' | 'heavy-storm';
 
 export type CapybaraMood =
@@ -233,6 +239,8 @@ export interface UserSettings {
   theme: ThemeMode;
   darkPalette?: DarkPalette;
   weatherEffectsEnabled?: boolean;
+  seasonPreview?: SeasonPreview;
+  weatherFxPreview?: WeatherFxPreview;
   effectPreview?: EffectPreview;
   desktopPetEnabled?: boolean;
   coldSensitivity: ColdSensitivity;
