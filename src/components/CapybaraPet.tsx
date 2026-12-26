@@ -17,6 +17,9 @@ type PetState =
   | 'onsen'
   | 'blanket'
   | 'yawn'
+  | 'roll'
+  | 'autumn'
+  | 'sunbathe'
   | 'grabbed'
   | 'falling'
   | 'landed';
@@ -130,11 +133,11 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     const pickNextIdleOrWalk = (now: number) => {
       const p = physRef.current;
       if (p.state === 'walk') {
-        // Choose an adorable stop-and-rest activity!
+        // Choose an adorable stop-and-rest activity using the user's full original collection!
         const pool: PetState[] =
           weatherMood === 'cold' || weatherMood === 'rainy' || weatherMood === 'storm'
-            ? ['sit', 'blanket', 'eat', 'phone', 'yawn', 'onsen']
-            : ['sit', 'eat', 'yawn', 'phone', 'onsen', 'sleep'];
+            ? ['sit', 'blanket', 'autumn', 'eat', 'phone', 'roll', 'onsen']
+            : ['sit', 'roll', 'eat', 'yawn', 'sunbathe', 'phone', 'onsen', 'sleep'];
         const next = pool[Math.floor(Math.random() * pool.length)];
         p.state = next;
         p.vx = 0;
@@ -377,15 +380,25 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       mascotMood = 'sleepy';
       break;
     case 'phone':
-      mascotMood = 'hot';
+      mascotMood = 'phone';
       break;
     case 'onsen':
       mascotMood = 'cozy-home';
       break;
     case 'blanket':
-      mascotMood = 'cold';
+      mascotMood = 'blanket';
       break;
     case 'yawn':
+      mascotMood = 'yawn';
+      break;
+    case 'roll':
+    case 'landed':
+      mascotMood = 'roll';
+      break;
+    case 'autumn':
+      mascotMood = 'autumn';
+      break;
+    case 'sunbathe':
       mascotMood = 'holiday-outing';
       break;
     default:

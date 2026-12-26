@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Layers, X, RefreshCw } from 'lucide-react';
 import { AggregatedWeather } from '../types';
+import { CapybaraMascot } from './CapybaraMascot';
 
 interface MultiSourceModalProps {
   open: boolean;
@@ -39,9 +40,12 @@ export const MultiSourceModal: React.FC<MultiSourceModalProps> = ({
           </button>
         </div>
 
-        <p className="card-body" style={{ marginBottom: 16 }}>
-          DayStart 同時抓取歐、日、美與區域數值預報，進行加權融合；當任一高權重模型預警陣雨時會自動提高降雨提醒敏感度，降低出門淋雨的機率。
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+          <CapybaraMascot mood="thermo" size={74} interactive />
+          <p className="card-body" style={{ margin: 0 }}>
+            巴拉同時抓取歐、日、美與區域數值預報進行加權融合；當任一高權重模型預警陣雨時會自動提高降雨提醒敏感度，降低出門淋雨的機率。
+          </p>
+        </div>
 
         <div className="metrics-strip" style={{ marginBottom: 16, gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <div className="metric-cell">

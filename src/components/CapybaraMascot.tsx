@@ -5,6 +5,7 @@ import { weatherCodeToZh } from '../services/weatherAggregator';
 export type CapyAction =
   | 'idle'
   | 'happy'
+  | 'roll'
   | 'eating'
   | 'yawning'
   | 'phone'
@@ -24,37 +25,94 @@ interface CapybaraMascotProps {
   className?: string;
 }
 
-type OriginalPoseKey = 'chill' | 'sleep' | 'phone' | 'onsen' | 'eat' | 'blanket' | 'yawn' | 'walk';
-type MeshAnimMode = OriginalPoseKey | 'grabbed';
+type PoseKey =
+  | 'chill'
+  | 'sleep'
+  | 'phone'
+  | 'onsen'
+  | 'eat'
+  | 'blanket'
+  | 'yawn'
+  | 'walk-stand'
+  | 'walk-step'
+  | 'leaf-rain'
+  | 'melt'
+  | 'windy'
+  | 'cocoa'
+  | 'sunbathe'
+  | 'roll'
+  | 'thermo'
+  | 'floatie'
+  | 'mask'
+  | 'storm-box'
+  | 'rainbow'
+  | 'autumn';
 
-// Exclusively uses the exact original illustrations uploaded by the user
-const ORIGINAL_POSES: Record<OriginalPoseKey, { src: string; alt: string }> = {
-  chill: { src: './capy/capy-chill.png', alt: '頂著橘子的卡比巴拉' },
+type MeshAnimMode = PoseKey | 'walk' | 'grabbed';
+
+// Complete library of 21 100%-original user-uploaded Capybara illustrations
+const POSES: Record<PoseKey, { src: string; alt: string }> = {
+  chill: { src: './capy/capy-chill.png', alt: '頂著橘子發呆的卡比巴拉' },
   sleep: { src: './capy/capy-sleep.png', alt: '趴著睡覺的卡比巴拉' },
   phone: { src: './capy/capy-phone.png', alt: '靠在抱枕上滑手機的卡比巴拉' },
   onsen: { src: './capy/capy-onsen.png', alt: '在木桶裡泡溫泉的卡比巴拉' },
   eat: { src: './capy/capy-eat.png', alt: '正在嚼嚼吃菜葉的卡比巴拉' },
   blanket: { src: './capy/capy-blanket.png', alt: '裹著奶油毛毯的卡比巴拉' },
   yawn: { src: './capy/capy-yawn.png', alt: '伸大懶腰打哈欠的卡比巴拉' },
-  walk: { src: './capy/capy-walk.png', alt: '四腳邁步走路的卡比巴拉' },
+  'walk-stand': { src: './capy/capy-walk-stand.png', alt: '四腳站立走路的卡比巴拉' },
+  'walk-step': { src: './capy/capy-walk.png', alt: '四腳邁步走路的卡比巴拉' },
+  'leaf-rain': { src: './capy/capy-leaf-rain.png', alt: '撐著荷葉雨傘的卡比巴拉' },
+  melt: { src: './capy/capy-melt.png', alt: '熱到融化吹小電扇的卡比巴拉' },
+  windy: { src: './capy/capy-windy.png', alt: '強風中護著頭上橘子的卡比巴拉' },
+  cocoa: { src: './capy/capy-cocoa.png', alt: '圍著紅條紋圍巾喝熱可可的卡比巴拉' },
+  sunbathe: { src: './capy/capy-sunbathe.png', alt: '戴墨鏡在野餐墊曬太陽的卡比巴拉' },
+  roll: { src: './capy/capy-roll.png', alt: '翻肚打滾撒嬌的卡比巴拉' },
+  thermo: { src: './capy/capy-thermo.png', alt: '拿著溫度計量溫差的卡比巴拉' },
+  floatie: { src: './capy/capy-floatie.png', alt: '在紅白泳圈上漂浮的卡比巴拉' },
+  mask: { src: './capy/capy-mask.png', alt: '戴著口罩防空污的卡比巴拉' },
+  'storm-box': { src: './capy/capy-storm-box.png', alt: '雷雨天躲在紙箱裡的卡比巴拉' },
+  rainbow: { src: './capy/capy-rainbow.png', alt: '在彩虹下賞花的卡比巴拉' },
+  autumn: { src: './capy/capy-autumn.png', alt: '戴毛帽吃烤地瓜的卡比巴拉' },
 };
 
-function moodToOriginalPose(mood: CapybaraMood): OriginalPoseKey {
+function moodToPoseKey(mood: CapybaraMood): PoseKey {
   switch (mood) {
-    case 'sleepy':
-      return 'sleep';
+    case 'rainbow':
+      return 'rainbow';
+    case 'rainy':
+      return 'leaf-rain';
+    case 'storm':
+      return 'storm-box';
+    case 'windy':
+      return 'windy';
+    case 'air-quality':
+      return 'mask';
+    case 'cold':
+      return 'cocoa';
+    case 'autumn':
+      return 'autumn';
     case 'hot':
-      return 'phone';
+      return 'melt';
+    case 'summer-float':
+      return 'floatie';
     case 'cozy-home':
       return 'onsen';
+    case 'holiday-outing':
+      return 'sunbathe';
+    case 'blanket':
+      return 'blanket';
+    case 'phone':
+      return 'phone';
+    case 'yawn':
+      return 'yawn';
+    case 'sleepy':
+      return 'sleep';
     case 'eating':
       return 'eat';
-    case 'cold':
-    case 'rainy':
-    case 'storm':
-      return 'blanket';
-    case 'holiday-outing':
-      return 'yawn';
+    case 'roll':
+      return 'roll';
+    case 'thermo':
+      return 'thermo';
     default:
       return 'chill';
   }
@@ -79,7 +137,7 @@ function loadCachedImage(src: string): Promise<HTMLImageElement> {
 }
 
 if (typeof window !== 'undefined') {
-  Object.values(ORIGINAL_POSES).forEach((pose) => {
+  Object.values(POSES).forEach((pose) => {
     loadCachedImage(pose.src).catch(() => undefined);
   });
 }
@@ -89,18 +147,25 @@ export function resolveCapybaraMood(
   briefing: MorningBriefing | null
 ): CapybaraMood {
   const hour = new Date().getHours();
-  if (!weather) return hour >= 23 || hour < 5 ? 'sleepy' : 'sunny';
+  if (!weather) return 'thermo';
 
   const { group } = weatherCodeToZh(weather.current.weatherCode);
+  const month = new Date().getMonth() + 1;
 
-  if (briefing?.outing.applicable && briefing.outing.verdict === 'stay-home') return 'cozy-home';
   if (group === 'storm' || weather.today.weatherCode >= 95) return 'storm';
+  if ((weather.current.aqi ?? 0) >= 101) return 'air-quality';
+  if (briefing?.outing.applicable && briefing.outing.verdict === 'stay-home') return 'cozy-home';
   if (group === 'rain' || group === 'drizzle' || weather.today.maxRainProb >= 60) return 'rainy';
+  if (weather.today.maxWindSpeed >= 24 || weather.current.windSpeed >= 20) return 'windy';
   if (hour >= 23 || hour < 5) return 'sleepy';
-  if (weather.current.temp <= 17.5 || weather.today.maxTemp <= 18) return 'cold';
+  if (weather.current.temp <= 16.5 || weather.today.maxTemp <= 17) return 'cold';
   if (weather.current.temp >= 30 || weather.today.maxTemp >= 31) return 'hot';
-  if (briefing?.outing.applicable && briefing.outing.verdict === 'go-out') return 'holiday-outing';
-  if (hour >= 6 && hour <= 9) return 'holiday-outing';
+  if (briefing?.outing.applicable && briefing.outing.verdict === 'go-out') {
+    return month >= 6 && month <= 8 ? 'summer-float' : 'holiday-outing';
+  }
+  if (month >= 9 && month <= 11 && weather.current.temp <= 23) return 'autumn';
+  if (month >= 3 && month <= 5 && group === 'clear') return 'rainbow';
+  if (hour >= 6 && hour <= 8) return 'yawn';
   return 'sunny';
 }
 
@@ -113,47 +178,107 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
   const commonFeed = [
     `嚼嚼嚼…嫩嫩的菜葉配橘子超好吃！謝謝你 🥬🍊`,
     `啊嗚～（慢悠悠咀嚼）${n} 的元氣補滿 100% 了 ✨`,
-    `吃飽飽最幸福了～再摸摸我頭頂嘛 💛`,
+    `吃飽飽最幸福了～再摸摸我肚肚嘛 💛`,
   ];
 
   switch (mood) {
     case 'rainy':
       return {
-        badge: `${n} 裹好毛毯提醒你記得帶傘 ☂️`,
+        badge: `${n} 撐起大荷葉傘等你出門 🌿☂️`,
         petLines: [
-          `下雨天路面滑滑的，出門要跟 ${n} 一樣慢慢走喔 ☂️`,
-          `${n} 幫你比對完四個氣象台了，記得帶傘最安心！`,
-          `聽著滴答雨聲窩在毛毯裡發呆其實超療癒的 💧`,
+          `下雨天路面滑滑的，${n} 撐好荷葉傘了，你出門也別忘帶傘喔 ☂️`,
+          `${n} 幫你比對完四個氣象台了，今天真的有機會飄雨！`,
+          `踩水坑濺起小小水花，記得穿不怕濕的鞋 💧`,
         ],
         feedLines: commonFeed,
       };
     case 'storm':
       return {
-        badge: `${n} 縮進毛毯為你護航 ⚡`,
+        badge: `${n} 躲進紙箱聽雷聲發抖中 ⚡📦`,
         petLines: [
-          `外面雷雨好大！${n} 裹緊毛毯陪你，出門一定要注意安全喔 ⚡`,
-          `記得帶穩固一點的防風傘，別被風吹走啦～`,
-          `忙完趕快回家跟 ${n} 一起窩在暖暖的地方吧 💛`,
+          `轟隆隆～外面雷雨好大！${n} 躲在紙箱屋裡幫你加油，出門一定要注意安全 ⚡`,
+          `這種天氣記得拿防風傘，平安回家最重要！`,
+          `忙完趕快回來跟 ${n} 一起躲在暖暖的室內吧 💛`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'windy':
+      return {
+        badge: `${n} 雙手壓住頭上橘子抗強風 💨`,
+        petLines: [
+          `呼呼呼～今天風超大！${n} 差點把頭上的橘子吹飛了 🍊💨`,
+          `出門建議穿防風外套，頭髮才不會被吹亂喔！`,
+          `騎車或撐傘要小心陣風喔～`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'air-quality':
+      return {
+        badge: `${n} 戴好口罩防空污提醒 😷`,
+        petLines: [
+          `今天空氣有點霧濛濛的，${n} 已經乖乖戴上口罩囉 😷`,
+          `戶外活動記得配戴口罩、回家多喝水潤潤喉！`,
+          `待在室內開空氣清淨機會舒服很多喔 ✨`,
         ],
         feedLines: commonFeed,
       };
     case 'cold':
       return {
-        badge: `${n} 裹進奶油毛毯保暖中 🧣`,
+        badge: `${n} 圍紅圍巾捧熱可可取暖 🧣☕`,
         petLines: [
-          `呼～今天好涼喔，${n} 已經整隻包進毛毯裡了，你出門也要穿暖暖！`,
-          `記得洋蔥式穿搭，才不會著涼喔 🍊`,
-          `靠過來一點，分你毛毯裡暖呼呼的溫度 💛`,
+          `呼～冷到吐出白煙了！${n} 幫你泡好熱可可，出門記得洋蔥式保暖喔 ☕`,
+          `脖子暖了全身就暖，別忘了帶圍巾或厚外套 🧣`,
+          `靠過來一點，分你熱可可的暖呼呼香氣 💛`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'autumn':
+      return {
+        badge: `${n} 戴毛帽吃熱騰騰烤地瓜 🍠🍁`,
+        petLines: [
+          `微涼的天氣最適合配一顆熱呼呼的烤地瓜了 🍠✨`,
+          `早晚涼意很明顯，出門加件針織衫或薄外套最剛好！`,
+          `落葉飄飄的好舒服，今天也要慢慢享受生活 🍁`,
         ],
         feedLines: commonFeed,
       };
     case 'hot':
       return {
-        badge: `${n} 靠枕滑手機查天氣中 📱`,
+        badge: `${n} 熱到融化狂吹小電扇 🥵🪭`,
         petLines: [
-          `靠在抱枕上幫你滑完最新氣象和行事曆囉 📱✨`,
-          `太陽大的話記得多喝水防曬，進冷氣房最舒服～`,
-          `班表和紅休 ${n} 都幫你記在手機裡了！`,
+          `好熱啊～${n} 已經融化成一灘奶油水豚了 🥵`,
+          `出門一定要記得多補水、擦防曬、穿最透氣的衣服喔 💧`,
+          `快找個有冷氣的地方吹一下涼風吧！`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'summer-float':
+      return {
+        badge: `${n} 套泳圈清涼漂浮渡假中 🏖️`,
+        petLines: [
+          `休假的好天氣就該像 ${n} 一樣漂在水上放空呀 🏖️`,
+          `想出門避暑可以去咖啡廳、海邊或有冷氣的展覽喔 ✨`,
+          `記得帶墨鏡和防曬，開心享受假期！`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'holiday-outing':
+      return {
+        badge: `${n} 戴墨鏡在野餐墊曬太陽 🕶️☀️`,
+        petLines: [
+          `今天休息無事天氣又超棒！快跟 ${n} 一起出門曬太陽野餐吧 ☀️`,
+          `不趕時間的散步配一杯好喝的飲料，滿分假期 🍊`,
+          `墨鏡戴好，出門換個好心情！`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'rainbow':
+      return {
+        badge: `${n} 在彩虹下賞花心情滿分 🌈🌼`,
+        petLines: [
+          `雨過天晴最療癒了！${n} 摘了一朵小花送給你 🌼🌈`,
+          `清爽舒適的好天氣，很適合到處走走看看喔！`,
+          `願你今天也有像彩虹一樣的好心情 ✨`,
         ],
         feedLines: commonFeed,
       };
@@ -167,13 +292,48 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         ],
         feedLines: commonFeed,
       };
-    case 'holiday-outing':
+    case 'blanket':
       return {
-        badge: `${n} 伸大懶腰迎接今天 ✨`,
+        badge: `${n} 裹進奶油毛毯耍賴中 🧣`,
         petLines: [
-          `啊～～伸個大懶腰！今天也要不慌不忙開心過喔 🍊`,
-          `如果今日休息無事，天氣舒服就出門走走曬太陽吧 ☀️`,
-          `剛醒來有點迷糊沒關係，${n} 幫你把穿搭和雨傘都看好了！`,
+          `整隻包進奶油毛毯裡軟綿綿的，完全不想出門啦 🧣💛`,
+          `天涼的時候待在被窩最幸福了～`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'phone':
+      return {
+        badge: `${n} 靠枕滑手機盯氣象中 📱`,
+        petLines: [
+          `靠在抱枕上幫你把多方氣象和班表都滑過一遍囉 📱✨`,
+          `有紅休或節日我都會提早從螢幕上方跳出來提醒你！`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'yawn':
+      return {
+        badge: `${n} 伸大懶腰打哈欠醒腦中 ✨`,
+        petLines: [
+          `啊～～伸個大懶腰！剛起床慢慢來沒關係喔 🍊`,
+          `${n} 已經幫你把今天的穿搭和雨傘都看好了！`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'roll':
+      return {
+        badge: `${n} 開心翻肚打滾撒嬌中 ✨`,
+        petLines: [
+          `翻肚肚打滾～摸摸肚皮最開心了 💛✨`,
+          `滾過來滾過去～今天也要開開心心喔 🍊`,
+        ],
+        feedLines: commonFeed,
+      };
+    case 'thermo':
+      return {
+        badge: `${n} 拿溫度計精密量測中 🌡️`,
+        petLines: [
+          `${n} 正在幫你核對歐、日、美多方氣象溫度喔 🌡️`,
+          `日夜溫差交給我盯著，絕不讓你穿太冷或太熱！`,
         ],
         feedLines: commonFeed,
       };
@@ -183,7 +343,6 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         petLines: [
           `夜深了還沒睡嗎？${n} 已經先趴好幫你把明早天氣盯緊囉 🌙`,
           `早點休息，明早我會從螢幕上方跳出來跟你說早安～`,
-          `晚安 zZz… 頭上的小橘子也乖乖不動了 🍊`,
         ],
         feedLines: commonFeed,
       };
@@ -280,25 +439,18 @@ function drawTexturedTriangle(
   ctx.restore();
 }
 
-/**
- * Face-safe Live2D mesh deformation tailored to the EXACT 7 original drawings:
- * preserves 100% original facial proportions & brush lines while animating limbs,
- * breathing, ears, tangerine, arms, chewing, tub bobbing, and head-pat squish!
- */
 function deformOriginalPose(
   u: number,
   v: number,
   pose: MeshAnimMode,
   t: number,
-  petWave: number,
-  waveBoost: number
+  petWave: number
 ): [number, number] {
   let du = 0;
   let dv = 0;
 
-  // Soft elastic head-pat squish when tapped
   if (petWave > 0.005) {
-    const headU = pose === 'sleep' ? 0.34 : 0.5;
+    const headU = pose === 'sleep' || pose === 'sunbathe' ? 0.36 : 0.5;
     const headV = pose === 'sleep' ? 0.44 : 0.28;
     const headPatW = gauss(u, v, headU, headV, 0.32, 0.24);
     const spreadW = gauss(u, v, 0.5, 0.62, 0.38, 0.28);
@@ -308,61 +460,219 @@ function deformOriginalPose(
 
   switch (pose) {
     case 'chill': {
-      // Bottom grounded, gentle upper body sway + breathing tummy + flicking ears + waving paws + kicking feet
       const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.6));
       const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.64, Math.sin(t * 1.9) * 0.065, upper);
       du += hdu;
       dv += hdv + Math.sin(t * 2.4) * 0.014 * upper;
 
-      // Belly breathing
       const bellyW = gauss(u, v, 0.42, 0.68, 0.24, 0.18);
       const breath = Math.sin(t * 2.4);
-      du += (u - 0.42) * bellyW * 0.05 * breath;
+      du += (u - 0.42) * bellyW * 0.048 * breath;
       dv += (v - 0.68) * bellyW * 0.036 * breath;
 
-      // Tangerine gentle balance on head (0.51, 0.14)
       const yuzuW = gauss(u, v, 0.51, 0.14, 0.12, 0.11);
       const [ydu, ydv] = addPivotRot(u, v, 0.51, 0.22, Math.sin(t * 1.9 - 0.45) * 0.18, yuzuW);
       du += ydu;
       dv += ydv;
 
-      // Independent Ear twitches
       const earCycle = Math.pow(Math.max(0, Math.sin(t * 1.6)), 10);
       const [eldu, eldv] = addPivotRot(u, v, 0.39, 0.25, -0.3 * earCycle, gauss(u, v, 0.36, 0.21, 0.07, 0.07));
       const [erdu, erdv] = addPivotRot(u, v, 0.63, 0.26, 0.3 * earCycle, gauss(u, v, 0.67, 0.24, 0.075, 0.075));
       du += eldu + erdu;
       dv += eldv + erdv;
 
-      // Paws patting tummy / waving!
-      const pawAmp = 0.2 + waveBoost * 0.48;
-      const pawFreq = waveBoost > 0.1 ? 9.5 : 3.2;
-      const [pldu, pldv] = addPivotRot(u, v, 0.27, 0.54, Math.sin(t * pawFreq) * pawAmp, gauss(u, v, 0.31, 0.62, 0.095, 0.09));
-      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.57, Math.sin(t * pawFreq + 0.9) * pawAmp, gauss(u, v, 0.49, 0.63, 0.105, 0.09));
+      const [pldu, pldv] = addPivotRot(u, v, 0.27, 0.54, Math.sin(t * 3.2) * 0.2, gauss(u, v, 0.31, 0.62, 0.095, 0.09));
+      const [prdu, prdv] = addPivotRot(u, v, 0.56, 0.57, Math.sin(t * 3.2 + 0.9) * 0.2, gauss(u, v, 0.49, 0.63, 0.105, 0.09));
       du += pldu + prdu;
-      dv += pldv + prdv - waveBoost * 0.028 * (gauss(u, v, 0.31, 0.62, 0.1, 0.1) + gauss(u, v, 0.49, 0.63, 0.1, 0.1));
+      dv += pldv + prdv;
 
-      // Feet alternating cute kicks!
       const kickL = Math.pow(Math.max(0, Math.sin(t * 2.1)), 4);
       const kickR = Math.pow(Math.max(0, Math.sin(t * 2.1 + Math.PI)), 4);
       const [fldu, fldv] = addPivotRot(u, v, 0.22, 0.81, -0.24 * kickL, gauss(u, v, 0.15, 0.82, 0.095, 0.085));
       const [frdu, frdv] = addPivotRot(u, v, 0.53, 0.82, 0.22 * kickR, gauss(u, v, 0.48, 0.85, 0.085, 0.085));
       du += fldu + frdu;
       dv += fldv + frdv;
+      break;
+    }
 
-      // Star, Bubbles & zZZ floating gently
-      const starW = gauss(u, v, 0.2, 0.28, 0.08, 0.08);
-      const [sdu, sdv] = addPivotRot(u, v, 0.2, 0.28, Math.sin(t * 2.6) * 0.26, starW);
+    case 'leaf-rain': {
+      // Giant green lotus leaf gently rocks against raindrops while puddles stay grounded!
+      const leafW = gauss(u, v, 0.44, 0.24, 0.42, 0.22);
+      const [ldu, ldv] = addPivotRot(u, v, 0.32, 0.62, Math.sin(t * 2.1) * 0.095, leafW);
+      du += ldu;
+      dv += ldv;
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.14) / 0.72), 1.8));
+      dv += Math.sin(t * 2.5) * 0.012 * upper;
+      // Raindrops falling rhythm
+      dv += Math.sin(t * 5.2 + u * 8) * 0.014 * (1 - gauss(u, v, 0.52, 0.62, 0.35, 0.35));
+      break;
+    }
+
+    case 'melt': {
+      // Melted caramel puddle slowly oozes wider & fan blades/hand shake furiously!
+      const ooze = Math.sin(t * 1.8);
+      const puddleW = gauss(u, v, 0.5, 0.72, 0.46, 0.16);
+      du += (u - 0.5) * puddleW * 0.055 * ooze;
+      // Exhausted panting belly/head
+      const bodyW = gauss(u, v, 0.44, 0.52, 0.34, 0.22);
+      dv += Math.sin(t * 3.8) * 0.018 * bodyW;
+      // Handheld fan vibrating briskly (0.81, 0.50)
+      const fanW = gauss(u, v, 0.81, 0.48, 0.14, 0.2);
+      const [fdu, fdv] = addPivotRot(u, v, 0.78, 0.66, Math.sin(t * 14) * 0.09, fanW);
+      du += fdu;
+      dv += fdv;
+      break;
+    }
+
+    case 'windy': {
+      // Bracing against strong wind gusts! Leaning right-left + flying leaves!
+      const gust = Math.sin(t * 3.8) + 0.4 * Math.sin(t * 9.5);
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.8), 1.6));
+      const [wdu, wdv] = addPivotRot(u, v, 0.5, 0.84, 0.065 * gust, upper);
+      du += wdu;
+      dv += wdv;
+      // Yuzu clinging tight & wobbling
+      const yuzuW = gauss(u, v, 0.54, 0.2, 0.13, 0.11);
+      du += Math.sin(t * 11) * 0.015 * yuzuW;
+      // Wind swirls & flying leaves whipping horizontally
+      const leafW = gauss(u, v, 0.18, 0.48, 0.14, 0.24) + gauss(u, v, 0.85, 0.56, 0.14, 0.24);
+      du += Math.sin(t * 6.5) * 0.025 * leafW;
+      dv += Math.cos(t * 5.5) * 0.018 * leafW;
+      break;
+    }
+
+    case 'cocoa': {
+      // Shivering slightly in snow + cozy warm sip tilt + rising cocoa steam!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.76), 1.8));
+      const shiverBurst = Math.pow(Math.max(0, Math.sin(t * 1.5)), 8);
+      const shiver = Math.sin(t * 34) * 0.013 * shiverBurst;
+      const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.76, Math.sin(t * 2.0) * 0.055, upper);
+      du += hdu + shiver * upper;
+      dv += hdv + Math.sin(t * 2.6) * 0.012 * upper;
+      // Breath cloud puffing (0.76, 0.52)
+      const puffW = gauss(u, v, 0.76, 0.52, 0.11, 0.09);
+      du += (Math.sin(t * 2.6) + 1) * 0.016 * puffW;
+      break;
+    }
+
+    case 'sunbathe': {
+      // Picnic mat stays flat while Capybara breathes lazily & sun rays sparkle!
+      const matMask = 1 - gauss(u, v, 0.5, 0.82, 0.46, 0.14);
+      const bodyW = gauss(u, v, 0.5, 0.52, 0.34, 0.24) * matMask;
+      dv -= Math.sin(t * 2.0) * 0.018 * bodyW;
+      // Sun (0.76, 0.24) pulsing warmly
+      const sunW = gauss(u, v, 0.76, 0.24, 0.15, 0.15);
+      const [sdu, sdv] = addPivotRot(u, v, 0.76, 0.24, Math.sin(t * 1.8) * 0.18, sunW);
       du += sdu;
-      dv += sdv + Math.sin(t * 2.6) * 0.018 * starW;
-      dv += Math.sin(t * 2.2) * 0.024 * gauss(u, v, 0.86, 0.35, 0.11, 0.13);
-      const zzzW = gauss(u, v, 0.76, 0.11, 0.13, 0.1);
-      du += Math.sin(t * 2.0) * 0.016 * zzzW;
-      dv -= ((Math.sin(t * 2.0) + 1) * 0.016) * zzzW;
+      dv += sdv;
+      // Back foot wiggling lazily (0.82, 0.68)
+      const [fdu, fdv] = addPivotRot(u, v, 0.75, 0.68, Math.sin(t * 2.8) * 0.22, gauss(u, v, 0.82, 0.68, 0.09, 0.09));
+      du += fdu;
+      dv += fdv;
+      break;
+    }
+
+    case 'roll': {
+      // Adorable joyful rocking roll on his chubby back with feet kicking in the air!
+      const rock = Math.sin(t * 3.4) * 0.14;
+      const bodyW = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.86), 2.4));
+      const [rdu, rdv] = addPivotRot(u, v, 0.52, 0.72, rock, bodyW);
+      du += rdu;
+      dv += rdv - Math.abs(Math.sin(t * 3.4)) * 0.016 * bodyW;
+      // Kicking paws & feet in the air!
+      const [fdu, fdv] = addPivotRot(u, v, 0.32, 0.68, Math.sin(t * 7.2) * 0.26, gauss(u, v, 0.19, 0.64, 0.12, 0.14));
+      du += fdu;
+      dv += fdv;
+      // Stars twinkling (0.56, 0.24) & (0.26, 0.44)
+      dv += Math.sin(t * 4.0) * 0.02 * (gauss(u, v, 0.56, 0.24, 0.1, 0.1) + gauss(u, v, 0.26, 0.44, 0.1, 0.1));
+      break;
+    }
+
+    case 'thermo': {
+      // Holding thermometer up & checking mercury reading!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.7));
+      const [hdu, hdv] = addPivotRot(u, v, 0.44, 0.68, Math.sin(t * 2.0) * 0.055, upper);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.6) * 0.012 * upper;
+      // Thermometer gently tilting (0.66, 0.52)
+      const thW = gauss(u, v, 0.66, 0.5, 0.16, 0.26);
+      const [tdu, tdv] = addPivotRot(u, v, 0.58, 0.66, Math.sin(t * 3.0) * 0.14, thW);
+      du += tdu;
+      dv += tdv;
+      break;
+    }
+
+    case 'floatie': {
+      // Buoyant gentle swimming-ring drift on waves!
+      const waveY = Math.sin(t * 2.2) * 0.032;
+      const tilt = Math.sin(t * 1.6) * 0.07;
+      const capyRingW = gauss(u, v, 0.5, 0.48, 0.42, 0.38);
+      const [rdu, rdv] = addPivotRot(u, v, 0.5, 0.58, tilt, capyRingW);
+      du += rdu + Math.sin(t * 1.4) * 0.014 * capyRingW;
+      dv += rdv + waveY * capyRingW;
+      // Water ripples below
+      const waterW = gauss(u, v, 0.5, 0.72, 0.48, 0.2);
+      du += Math.sin(t * 2.8 + v * 12) * 0.012 * waterW;
+      break;
+    }
+
+    case 'mask': {
+      // Subtle cautious breathing + grumpy dust clouds floating nearby!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.7));
+      const [hdu, hdv] = addPivotRot(u, v, 0.5, 0.66, Math.sin(t * 1.8) * 0.05, upper);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.4) * 0.014 * upper;
+      // Grumpy dust clouds bobbing left (0.22, 0.44) & right (0.86, 0.38)
+      const dustW = gauss(u, v, 0.22, 0.44, 0.12, 0.16) + gauss(u, v, 0.86, 0.38, 0.1, 0.12);
+      du += Math.sin(t * 2.4) * 0.016 * dustW;
+      dv += Math.cos(t * 2.6) * 0.02 * dustW;
+      break;
+    }
+
+    case 'storm-box': {
+      // Nervous shiver inside cardboard shelter while storm cloud shakes overhead!
+      const shiver = Math.sin(t * 28) * 0.01 * (0.4 + 0.6 * Math.pow(Math.max(0, Math.sin(t * 1.8)), 4));
+      const capyW = gauss(u, v, 0.54, 0.64, 0.34, 0.24);
+      du += shiver * capyW;
+      dv += Math.sin(t * 4.0) * 0.012 * capyW;
+      // Storm cloud & lightning bolt pulsing overhead (0.74, 0.24)
+      const cloudW = gauss(u, v, 0.74, 0.24, 0.2, 0.18);
+      dv += Math.sin(t * 3.5) * 0.018 * cloudW;
+      break;
+    }
+
+    case 'rainbow': {
+      // Grass grounded; Capybara sways joyfully waving flower under shimmering rainbow!
+      const capyW = gauss(u, v, 0.48, 0.6, 0.3, 0.28);
+      const [hdu, hdv] = addPivotRot(u, v, 0.46, 0.76, Math.sin(t * 2.2) * 0.065, capyW);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.8) * 0.014 * capyW;
+      // Little flower paw waving gently (0.68, 0.58)
+      const flW = gauss(u, v, 0.68, 0.56, 0.11, 0.14);
+      const [fdu, fdv] = addPivotRot(u, v, 0.62, 0.64, Math.sin(t * 4.2) * 0.24, flW);
+      du += fdu;
+      dv += fdv;
+      // Rainbow gentle glow wave
+      dv += Math.sin(t * 2.0 + u * 5) * 0.01 * gauss(u, v, 0.5, 0.26, 0.42, 0.18);
+      break;
+    }
+
+    case 'autumn': {
+      // Cozy knit-hat Capybara eating sweet potato + drifting autumn leaves!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.7));
+      const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.68, Math.sin(t * 2.0) * 0.06, upper);
+      du += hdu;
+      dv += hdv + Math.sin(t * 3.2) * 0.014 * upper;
+      // Sweet potato paw lifting slightly (0.44, 0.64)
+      dv -= Math.max(0, Math.sin(t * 4.5)) * 0.016 * gauss(u, v, 0.44, 0.64, 0.13, 0.14);
+      // Blowing autumn leaves (0.20, 0.58) & (0.85, 0.44)
+      const leafW = gauss(u, v, 0.2, 0.56, 0.12, 0.18) + gauss(u, v, 0.85, 0.44, 0.12, 0.16);
+      du += Math.sin(t * 3.4) * 0.02 * leafW;
+      dv += Math.cos(t * 2.8) * 0.022 * leafW;
       break;
     }
 
     case 'yawn': {
-      // Arms stretch outward & upward while chest inhales & feet kick!
       const stretch = 0.5 + 0.5 * Math.sin(t * 2.2 - Math.PI / 2);
       const quiver = stretch > 0.75 ? Math.sin(t * 24) * 0.006 * (stretch - 0.75) : 0;
 
@@ -383,16 +693,10 @@ function deformOriginalPose(
       const [ydu, ydv] = addPivotRot(u, v, 0.61, 0.28, Math.sin(t * 2.2) * 0.15, yuzuW);
       du += ydu;
       dv += ydv;
-
-      const [fldu, fldv] = addPivotRot(u, v, 0.34, 0.82, -0.18 * stretch, gauss(u, v, 0.27, 0.82, 0.09, 0.09));
-      du += fldu;
-      dv += fldv;
-      dv -= stretch * 0.024 * gauss(u, v, 0.32, 0.27, 0.1, 0.11);
       break;
     }
 
     case 'eat': {
-      // Hand lifts green leaf to mouth while mouth/cheeks rhythmically chew!
       const chew = Math.sin(t * 11.0);
       const chewAbs = Math.max(0, chew);
 
@@ -409,32 +713,15 @@ function deformOriginalPose(
       const [hdu, hdv] = addPivotRot(u, v, 0.48, 0.62, Math.sin(t * 5.5) * 0.04, upper);
       du += hdu;
       dv += hdv + 0.008 * chewAbs * upper;
-
-      const yuzuW = gauss(u, v, 0.46, 0.14, 0.12, 0.11);
-      const [ydu, ydv] = addPivotRot(u, v, 0.46, 0.22, Math.sin(t * 5.5 - 0.4) * 0.16, yuzuW);
-      du += ydu;
-      dv += ydv;
-
-      const [pldu, pldv] = addPivotRot(u, v, 0.42, 0.62, Math.sin(t * 5.5) * 0.16, gauss(u, v, 0.46, 0.68, 0.1, 0.09));
-      const [frdu, frdv] = addPivotRot(u, v, 0.75, 0.82, Math.sin(t * 4.2) * 0.18, gauss(u, v, 0.81, 0.81, 0.1, 0.09));
-      du += pldu + frdu;
-      dv += pldv + frdv;
-      dv -= (Math.sin(t * 2.8) + 1) * 0.015 * gauss(u, v, 0.78, 0.24, 0.11, 0.14);
       break;
     }
 
     case 'onsen': {
-      // Wooden tub stays 100% STILL while Capybara gently bobs inside the hot water!
       const inTubMask = Math.max(0, Math.min(1, (0.49 - v) / 0.13)) * gauss(u, v, 0.56, 0.3, 0.34, 0.34);
       const bob = Math.sin(t * 2.2);
       const [bdu, bdv] = addPivotRot(u, v, 0.56, 0.5, Math.sin(t * 1.4) * 0.055, inTubMask);
       du += bdu;
       dv += bdv + bob * 0.022 * inTubMask;
-
-      const yuzuW = gauss(u, v, 0.57, 0.14, 0.12, 0.11);
-      const [ydu, ydv] = addPivotRot(u, v, 0.57, 0.21, Math.sin(t * 1.4 - 0.5) * 0.16, yuzuW);
-      du += ydu;
-      dv += ydv + Math.sin(t * 2.2 - 0.4) * 0.01 * yuzuW;
 
       const waterW = gauss(u, v, 0.54, 0.52, 0.32, 0.05);
       du += Math.sin(t * 3.0 + u * 12) * 0.008 * waterW;
@@ -446,7 +733,6 @@ function deformOriginalPose(
     }
 
     case 'phone': {
-      // Pillow stays anchored while Capybara gently nods, taps phone, & wiggles foot!
       const notPillow = 1 - gauss(u, v, 0.16, 0.68, 0.15, 0.22);
       const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.6)) * notPillow;
       const [hdu, hdv] = addPivotRot(u, v, 0.46, 0.6, Math.sin(t * 2.0) * 0.055, upper);
@@ -454,131 +740,91 @@ function deformOriginalPose(
       dv += hdv + Math.sin(t * 2.6) * 0.011 * upper;
 
       const phoneW = gauss(u, v, 0.66, 0.54, 0.16, 0.16);
-      const tap = Math.pow(Math.max(0, Math.sin(t * 5.0)), 6);
-      dv -= tap * 0.015 * phoneW;
-
-      const yuzuW = gauss(u, v, 0.40, 0.15, 0.12, 0.11);
-      const [ydu, ydv] = addPivotRot(u, v, 0.40, 0.22, Math.sin(t * 2.0 - 0.5) * 0.15, yuzuW);
-      du += ydu;
-      dv += ydv;
+      dv -= Math.pow(Math.max(0, Math.sin(t * 5.0)), 6) * 0.015 * phoneW;
 
       const [fdu, fdv] = addPivotRot(u, v, 0.78, 0.78, Math.sin(t * 3.0) * 0.2, gauss(u, v, 0.86, 0.78, 0.11, 0.1));
       du += fdu;
       dv += fdv;
-      dv += Math.sin(t * 3.4) * 0.016 * gauss(u, v, 0.78, 0.2, 0.14, 0.12);
       break;
     }
 
     case 'blanket': {
-      // Bottom hem stays anchored while cozy blanketed shoulders snuggle-sway!
       const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.8));
       const snuggle = Math.sin(t * 2.1) * 0.075;
       const shiverBurst = Math.pow(Math.max(0, Math.sin(t * 1.1)), 12);
       const shiver = Math.sin(t * 34) * 0.011 * shiverBurst;
-
       const [sdu, sdv] = addPivotRot(u, v, 0.54, 0.82, snuggle, upper);
       du += sdu + shiver * upper;
       dv += sdv + Math.sin(t * 2.7) * 0.011 * upper;
-
-      const yuzuW = gauss(u, v, 0.54, 0.2, 0.12, 0.11);
-      const [ydu, ydv] = addPivotRot(u, v, 0.54, 0.27, Math.sin(t * 2.1 - 0.4) * 0.16, yuzuW);
-      du += ydu;
-      dv += ydv;
-
-      dv += Math.sin(t * 3.2) * 0.015 * (gauss(u, v, 0.21, 0.4, 0.1, 0.1) + gauss(u, v, 0.8, 0.25, 0.1, 0.1));
       break;
     }
 
     case 'sleep': {
-      // Belly stays flat on floor while back & tangerine rise & fall deeply!
       const aboveFloor = Math.max(0, Math.min(1, (0.68 - v) / 0.42));
       const sleepBreath = Math.sin(t * 1.9);
-
       const backW = gauss(u, v, 0.58, 0.44, 0.32, 0.22) * aboveFloor;
       dv -= sleepBreath * 0.036 * backW;
-      du += (u - 0.55) * sleepBreath * 0.018 * backW;
-
       const headW = gauss(u, v, 0.32, 0.42, 0.24, 0.24) * aboveFloor;
       dv -= sleepBreath * 0.02 * headW;
-
-      const yuzuW = gauss(u, v, 0.32, 0.3, 0.12, 0.11);
-      const [ydu, ydv] = addPivotRot(u, v, 0.32, 0.37, Math.sin(t * 1.9 - 0.5) * 0.13, yuzuW);
-      du += ydu;
-      dv += ydv;
-
       const dreamTwitch = Math.pow(Math.max(0, Math.sin(t * 1.3)), 14);
       const [edu, edv] = addPivotRot(u, v, 0.44, 0.39, 0.28 * dreamTwitch, gauss(u, v, 0.47, 0.36, 0.07, 0.07));
       du += edu;
       dv += edv;
-
-      const zW = gauss(u, v, 0.54, 0.16, 0.14, 0.12);
-      du += Math.sin(t * 1.9) * 0.016 * zW;
-      dv -= ((Math.sin(t * 1.9) + 1) * 0.02) * zW;
       break;
     }
 
-    case 'walk': {
-      // True 4-legged diagonal quadruped walking gait on user's exact capy-walk.png!
-      const stride = t * 7.8;
-      const phaseA = Math.sin(stride); // Back-Left & Front-Right pair
-      const phaseB = Math.sin(stride + Math.PI); // Back-Right & Front-Left pair
+    case 'walk':
+    case 'walk-stand':
+    case 'walk-step': {
+      // Smooth quadruped 4-legged stride harmonized with 2-frame capy-walk-stand <-> capy-walk-step!
+      const stride = t * 7.6;
+      const phaseA = Math.sin(stride);
+      const phaseB = Math.sin(stride + Math.PI);
       const liftA = Math.max(0, phaseA);
       const liftB = Math.max(0, phaseB);
 
-      // Gentle rhythmic body bounce & cozy waddle pitch with every step
-      const hop = Math.abs(Math.sin(stride)) * 0.032;
+      const hop = Math.abs(Math.sin(stride)) * 0.028;
       const bodyW = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.88), 2.8));
-      const [bdu, bdv] = addPivotRot(u, v, 0.48, 0.62, Math.sin(stride) * 0.045, bodyW);
+      const [bdu, bdv] = addPivotRot(u, v, 0.5, 0.62, Math.sin(stride) * 0.04, bodyW);
       du += bdu;
       dv += bdv - hop * bodyW;
 
-      // 1. Back-Left Leg (hip 0.16, 0.72 -> foot 0.16, 0.86)
-      const blW = gauss(u, v, 0.16, 0.85, 0.09, 0.12);
-      const [bldu, bldv] = addPivotRot(u, v, 0.16, 0.70, -phaseA * 0.42, blW);
-      du += bldu + phaseA * 0.028 * blW;
-      dv += bldv - liftA * 0.042 * blW;
+      // 4 legs stepping rhythmically
+      const blW = gauss(u, v, 0.22, 0.85, 0.1, 0.12);
+      const [bldu, bldv] = addPivotRot(u, v, 0.22, 0.72, -phaseA * 0.34, blW);
+      du += bldu + phaseA * 0.022 * blW;
+      dv += bldv - liftA * 0.032 * blW;
 
-      // 2. Back-Right Leg (hip 0.34, 0.75 -> foot 0.36, 0.85)
-      const brW = gauss(u, v, 0.36, 0.85, 0.085, 0.105);
-      const [brdu, brdv] = addPivotRot(u, v, 0.34, 0.74, -phaseB * 0.4, brW);
-      du += brdu + phaseB * 0.025 * brW;
-      dv += brdv - liftB * 0.038 * brW;
+      const brW = gauss(u, v, 0.38, 0.84, 0.09, 0.11);
+      const [brdu, brdv] = addPivotRot(u, v, 0.36, 0.74, -phaseB * 0.32, brW);
+      du += brdu + phaseB * 0.02 * brW;
+      dv += brdv - liftB * 0.03 * brW;
 
-      // 3. Front-Left Leg (shoulder 0.54, 0.74 -> foot 0.57, 0.88)
-      const flW = gauss(u, v, 0.57, 0.86, 0.09, 0.12);
-      const [fldu, fldv] = addPivotRot(u, v, 0.54, 0.72, -phaseB * 0.42, flW);
-      du += fldu + phaseB * 0.028 * flW;
-      dv += fldv - liftB * 0.044 * flW;
+      const flW = gauss(u, v, 0.59, 0.86, 0.095, 0.12);
+      const [fldu, fldv] = addPivotRot(u, v, 0.56, 0.72, -phaseB * 0.34, flW);
+      du += fldu + phaseB * 0.022 * flW;
+      dv += fldv - liftB * 0.034 * flW;
 
-      // 4. Front-Right Lifted Paw (shoulder 0.70, 0.70 -> paw 0.76, 0.82)
-      const frW = gauss(u, v, 0.75, 0.81, 0.095, 0.115);
-      const [frdu, frdv] = addPivotRot(u, v, 0.69, 0.69, -phaseA * 0.46, frW);
-      du += frdu + phaseA * 0.03 * frW;
-      dv += frdv - liftA * 0.046 * frW;
+      const frW = gauss(u, v, 0.74, 0.82, 0.1, 0.12);
+      const [frdu, frdv] = addPivotRot(u, v, 0.69, 0.7, -phaseA * 0.36, frW);
+      du += frdu + phaseA * 0.024 * frW;
+      dv += frdv - liftA * 0.036 * frW;
 
-      // 5. Tangerine (0.68, 0.16) & Ears bobbing with follow-through!
-      const yuzuW = gauss(u, v, 0.68, 0.16, 0.13, 0.12);
-      const [ydu, ydv] = addPivotRot(u, v, 0.68, 0.24, Math.sin(stride - 0.55) * 0.2, yuzuW);
+      // Tangerine follow-through wobble
+      const yuzuW = gauss(u, v, 0.68, 0.17, 0.13, 0.12);
+      const [ydu, ydv] = addPivotRot(u, v, 0.68, 0.25, Math.sin(stride - 0.55) * 0.18, yuzuW);
       du += ydu;
-      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.018 * yuzuW;
-
-      // 6. Floating Bubbles (0.36, 0.23) gently bobbing behind head
-      dv -= (Math.sin(stride * 0.6) + 1) * 0.016 * gauss(u, v, 0.36, 0.23, 0.11, 0.12);
+      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.015 * yuzuW;
       break;
     }
 
     case 'grabbed': {
-      // Shimeji picked-up dangling pose on original capy-yawn.png!
-      // Body hangs elongated vertically from scruff while arms flail & feet kick fast in mid-air!
+      // Shimeji picked-up dangling pose on original capy-yawn.png
       const flail = t * 14.5;
-
-      // Gentle gravity hang stretch below neck
       if (v > 0.32) {
         dv += (v - 0.32) * 0.095;
         du += (u - 0.52) * -0.055 * Math.min(1, (v - 0.32) * 1.6);
       }
-
-      // Left & Right raised arms flailing cutely!
       const armLW = gauss(u, v, 0.31, 0.48, 0.14, 0.14);
       const armRW = gauss(u, v, 0.83, 0.51, 0.14, 0.14);
       const [aldu, aldv] = addPivotRot(u, v, 0.42, 0.56, Math.sin(flail) * 0.34, armLW);
@@ -586,19 +832,12 @@ function deformOriginalPose(
       du += aldu + ardu;
       dv += aldv + ardv;
 
-      // Left & Right dangling feet kicking frantically in mid-air!
       const footLW = gauss(u, v, 0.27, 0.82, 0.11, 0.11);
       const footRW = gauss(u, v, 0.58, 0.84, 0.11, 0.11);
       const [fldu, fldv] = addPivotRot(u, v, 0.34, 0.78, Math.sin(flail * 1.15) * 0.42, footLW);
       const [frdu, frdv] = addPivotRot(u, v, 0.6, 0.78, Math.sin(flail * 1.15 + Math.PI) * 0.42, footRW);
       du += fldu + frdu;
       dv += fldv + frdv;
-
-      // Tangerine wobbling precariously on head!
-      const yuzuW = gauss(u, v, 0.61, 0.22, 0.13, 0.12);
-      const [ydu, ydv] = addPivotRot(u, v, 0.61, 0.28, Math.sin(flail * 0.7) * 0.28, yuzuW);
-      du += ydu;
-      dv += ydv;
       break;
     }
   }
@@ -619,18 +858,16 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasReady, setCanvasReady] = useState(false);
   const [activeAction, setActiveAction] = useState<CapyAction>('idle');
-  const [autoPoseOverride, setAutoPoseOverride] = useState<OriginalPoseKey | null>(null);
+  const [autoPoseOverride, setAutoPoseOverride] = useState<PoseKey | null>(null);
   const [particles, setParticles] = useState<Array<{ id: number; glyph: string; left: number }>>([]);
 
   const petImpulseRef = useRef(0);
-  const waveImpulseRef = useRef(0);
 
-  // Autonomous acting cycle cycling cleanly across the user's exact original illustrations!
   useEffect(() => {
     if (!autonomous) return;
     let t1 = 0;
     let t2 = 0;
-    const skits: OriginalPoseKey[] = ['yawn', 'phone', 'eat', 'onsen', 'blanket'];
+    const skits: PoseKey[] = ['yawn', 'phone', 'eat', 'roll', 'onsen'];
     let step = 0;
 
     const nextAct = () => {
@@ -646,7 +883,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         } else {
           nextAct();
         }
-      }, 6000);
+      }, 6500);
     };
 
     nextAct();
@@ -661,7 +898,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     setAutoPoseOverride(null);
     setActiveAction(action);
 
-    if (action === 'happy') {
+    if (action === 'happy' || action === 'roll') {
       petImpulseRef.current = 1;
       spawnBurst(['♥', '✨', '🍊']);
     } else if (action === 'onsen') {
@@ -696,37 +933,37 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
   const handleClick = () => {
     if (!interactive) return;
     petImpulseRef.current = 1;
-    waveImpulseRef.current = 0.75;
     spawnBurst(['♥', '✨', '🍊']);
     onPet?.();
   };
 
   const effectiveAction = activeAction !== 'idle' ? activeAction : action;
+  const isWalking = effectiveAction === 'walk';
 
-  const poseKey: OriginalPoseKey =
-    effectiveAction === 'eating'
-      ? 'eat'
-      : effectiveAction === 'yawning' || effectiveAction === 'grabbed'
-        ? 'yawn'
-        : effectiveAction === 'phone'
-          ? 'phone'
-          : effectiveAction === 'onsen'
-            ? 'onsen'
-            : effectiveAction === 'blanket'
-              ? 'blanket'
-              : effectiveAction === 'walk'
-                ? 'walk'
-                : autoPoseOverride ?? moodToOriginalPose(mood);
+  const poseKey: PoseKey =
+    effectiveAction === 'roll'
+      ? 'roll'
+      : effectiveAction === 'eating'
+        ? 'eat'
+        : effectiveAction === 'yawning' || effectiveAction === 'grabbed'
+          ? 'yawn'
+          : effectiveAction === 'phone'
+            ? 'phone'
+            : effectiveAction === 'onsen'
+              ? 'onsen'
+              : effectiveAction === 'blanket'
+                ? 'blanket'
+                : isWalking
+                  ? 'walk-stand'
+                  : autoPoseOverride ?? moodToPoseKey(mood);
 
-  const animMode: MeshAnimMode =
-    effectiveAction === 'walk'
-      ? 'walk'
-      : effectiveAction === 'grabbed'
-        ? 'grabbed'
-        : poseKey;
+  const animMode: MeshAnimMode = isWalking
+    ? 'walk'
+    : effectiveAction === 'grabbed'
+      ? 'grabbed'
+      : poseKey;
 
-  const poseInfo = ORIGINAL_POSES[poseKey];
-  const isWeatherRainy = (mood === 'rainy' || mood === 'storm') && effectiveAction === 'idle' && !autoPoseOverride;
+  const poseInfo = POSES[poseKey];
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -743,16 +980,14 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     const gridN = size >= 100 ? 12 : 8;
     const startMs = performance.now();
 
-    const fxDrops = Array.from({ length: 6 }, (_, i) => ({
-      u: 0.14 + (i / 5) * 0.74,
-      phase: i * 0.39,
-    }));
+    // Load both walking frames when walking so we get true 2-frame cartoon stride animation!
+    const loadPromise = isWalking
+      ? Promise.all([loadCachedImage(POSES['walk-stand'].src), loadCachedImage(POSES['walk-step'].src)])
+      : loadCachedImage(poseInfo.src).then((img) => [img, img]);
 
-    loadCachedImage(poseInfo.src)
-      .then((img) => {
+    loadPromise
+      .then(([imgA, imgB]) => {
         if (cancelled) return;
-        const iw = img.naturalWidth;
-        const ih = img.naturalHeight;
         const vx = new Float32Array((gridN + 1) * (gridN + 1));
         const vy = new Float32Array((gridN + 1) * (gridN + 1));
 
@@ -764,10 +999,13 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
           petImpulseRef.current *= 0.955;
           if (petImpulseRef.current < 0.004) petImpulseRef.current = 0;
-          waveImpulseRef.current *= 0.982;
-          if (waveImpulseRef.current < 0.004) waveImpulseRef.current = 0;
 
           const petWave = petImpulseRef.current * Math.sin((1 - petImpulseRef.current) * Math.PI * 2.5 + 0.6);
+
+          // True 2-frame alternating sprite sheet for walking! (new stand frame <-> step frame)
+          const activeImg = isWalking ? (Math.floor(t * 4.2) % 2 === 0 ? imgA : imgB) : imgA;
+          const iw = activeImg.naturalWidth;
+          const ih = activeImg.naturalHeight;
 
           const pad = size * 0.035;
           const drawSize = size - pad * 2;
@@ -775,7 +1013,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             const v = j / gridN;
             for (let i = 0; i <= gridN; i++) {
               const u = i / gridN;
-              const [du, dv] = deformOriginalPose(u, v, animMode, t, Math.max(0, petWave), waveImpulseRef.current);
+              const [du, dv] = deformOriginalPose(u, v, animMode, t, Math.max(0, petWave));
               const idx = j * (gridN + 1) + i;
               vx[idx] = pad + (u + du) * drawSize;
               vy[idx] = pad + (v + dv) * drawSize;
@@ -799,20 +1037,20 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
               drawTexturedTriangle(
                 ctx,
-                img,
+                activeImg,
                 sx0, sy0, sx1, sy0, sx0, sy1,
                 vx[i00], vy[i00], vx[i10], vy[i10], vx[i01], vy[i01]
               );
               drawTexturedTriangle(
                 ctx,
-                img,
+                activeImg,
                 sx1, sy0, sx1, sy1, sx0, sy1,
                 vx[i10], vy[i10], vx[i11], vy[i11], vx[i01], vy[i01]
               );
             }
           }
 
-          // Delicate ambient scene props (never covers or alters the original face!)
+          // Subtle live particles for eating & hot spring
           if (poseKey === 'eat') {
             ctx.fillStyle = '#76B55E';
             ctx.strokeStyle = '#5E3A26';
@@ -843,21 +1081,6 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
               ctx.stroke();
             }
             ctx.globalAlpha = 1;
-          } else if (isWeatherRainy) {
-            ctx.strokeStyle = 'rgba(116, 182, 238, 0.8)';
-            ctx.lineWidth = Math.max(1.3, size * 0.01);
-            ctx.lineCap = 'round';
-            for (const d of fxDrops) {
-              const prog = (t * 1.15 + d.phase) % 1;
-              const rx = pad + (d.u - prog * 0.05) * drawSize;
-              const ry = pad + (0.04 + prog * 0.56) * drawSize;
-              ctx.globalAlpha = prog < 0.15 ? prog * 6 : prog > 0.8 ? (1 - prog) * 5 : 0.78;
-              ctx.beginPath();
-              ctx.moveTo(rx, ry);
-              ctx.lineTo(rx - 1.5, ry + size * 0.042);
-              ctx.stroke();
-            }
-            ctx.globalAlpha = 1;
           }
 
           if (!paintedFirst) {
@@ -876,7 +1099,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [poseKey, animMode, poseInfo.src, size, isWeatherRainy]);
+  }, [poseKey, animMode, poseInfo.src, isWalking, size]);
 
   return (
     <div
@@ -909,7 +1132,6 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         </span>
       ))}
 
-      {/* Instant fallback original image until canvas renders frame 1 */}
       {!canvasReady && (
         <img
           src={poseInfo.src}

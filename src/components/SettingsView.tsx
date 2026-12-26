@@ -76,12 +76,24 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
 
 const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
   { mood: 'sunny', label: '頂橘發呆' },
-  { mood: 'sleepy', label: '趴平午睡' },
-  { mood: 'hot', label: '靠枕滑手機' },
+  { mood: 'rainbow', label: '彩虹賞花' },
+  { mood: 'rainy', label: '撐荷葉傘' },
+  { mood: 'storm', label: '雷雨躲紙箱' },
+  { mood: 'windy', label: '強風護橘' },
+  { mood: 'air-quality', label: '空污戴口罩' },
+  { mood: 'cold', label: '圍巾熱可可' },
+  { mood: 'autumn', label: '毛帽烤地瓜' },
+  { mood: 'hot', label: '融化吹電扇' },
+  { mood: 'summer-float', label: '泳圈漂浮' },
+  { mood: 'holiday-outing', label: '墨鏡曬太陽' },
   { mood: 'cozy-home', label: '木桶泡湯' },
+  { mood: 'blanket', label: '裹奶油毯' },
+  { mood: 'roll', label: '翻肚打滾' },
   { mood: 'eating', label: '嚼嚼吃菜' },
-  { mood: 'cold', label: '裹奶油毯' },
-  { mood: 'holiday-outing', label: '伸大懶腰' },
+  { mood: 'yawn', label: '伸大懶腰' },
+  { mood: 'phone', label: '靠枕滑手機' },
+  { mood: 'thermo', label: '拿溫度計' },
+  { mood: 'sleepy', label: '趴平午睡' },
 ];
 
 const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [

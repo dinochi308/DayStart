@@ -402,12 +402,18 @@ export function briefingToTopBanner(
   if (weather.today.weatherCode >= 95) {
     accent = 'rain';
     mood = 'storm';
+  } else if ((weather.current.aqi ?? 0) >= 101) {
+    accent = 'cozy';
+    mood = 'air-quality';
   } else if (briefing.dayStatus.isOffWork && briefing.outing.verdict === 'stay-home') {
     accent = 'cozy';
     mood = 'cozy-home';
   } else if (briefing.umbrella.needed === 'must' || briefing.umbrella.needed === 'recommended') {
     accent = 'rain';
     mood = 'rainy';
+  } else if (weather.today.maxWindSpeed >= 24) {
+    accent = 'sky';
+    mood = 'windy';
   } else if (weather.today.maxTemp <= 17) {
     accent = 'sky';
     mood = 'cold';
@@ -419,10 +425,10 @@ export function briefingToTopBanner(
     mood = 'holiday-outing';
   } else if (briefing.dayStatus.isRedDay || briefing.tomorrowHoliday?.isRedDay) {
     accent = 'holiday';
-    mood = 'holiday-outing';
+    mood = 'rainbow';
   } else if (weather.today.weatherCode <= 1) {
     accent = 'sun';
-    mood = 'sunny';
+    mood = 'rainbow';
   }
 
   const now = new Date();

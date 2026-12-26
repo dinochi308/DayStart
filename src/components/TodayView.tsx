@@ -71,8 +71,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   if (!weather || !briefing) {
     return (
       <div className="glass-panel glass-card" style={{ padding: 36, alignItems: 'center', textAlign: 'center' }}>
-        <CapybaraMascot mood="sunny" size={124} />
-        <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在幫你比對多方氣象與今日行事曆…</p>
+        <CapybaraMascot mood="thermo" size={128} />
+        <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在拿溫度計幫你比對多方氣象與今日行事曆…</p>
       </div>
     );
   }
@@ -85,11 +85,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
         ? 'rainy'
         : effectPreview === 'winter'
           ? 'cold'
-          : effectPreview === 'summer'
-            ? 'hot'
-            : effectPreview === 'spring'
-              ? 'holiday-outing'
-              : baseMood;
+          : effectPreview === 'autumn'
+            ? 'autumn'
+            : effectPreview === 'summer'
+              ? 'summer-float'
+              : effectPreview === 'spring'
+                ? 'rainbow'
+                : baseMood;
   const moodMeta = getCapybaraMoodMeta(capyMood, mName);
   void PLAY_MOODS;
 
@@ -99,6 +101,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setCapyAction('happy');
     setActionNonce((n) => n + 1);
     setPetBubble(line);
+  };
+
+  const handleRollBelly = () => {
+    setCapyAction('roll');
+    setActionNonce((n) => n + 1);
+    setPetBubble(`翻肚肚打滾撒嬌～摸摸圓圓肚皮最開心了 ✨💛`);
   };
 
   const handleOnsen = () => {
@@ -243,8 +251,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               />
             </div>
             <div className="capy-actions-row">
-              <button type="button" className="capy-mini-btn" onClick={handlePetCapy}>
-                摸摸頭
+              <button type="button" className="capy-mini-btn" onClick={handleRollBelly}>
+                翻肚打滾 ✨
               </button>
               <button type="button" className="capy-mini-btn" onClick={handleOnsen}>
                 泡溫泉 ♨️

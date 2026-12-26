@@ -8,14 +8,24 @@ export type EffectPreview = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter' |
 
 export type CapybaraMood =
   | 'sunny'
+  | 'rainbow'
   | 'rainy'
   | 'storm'
+  | 'windy'
+  | 'air-quality'
   | 'cold'
+  | 'autumn'
   | 'hot'
+  | 'summer-float'
   | 'cozy-home'
   | 'holiday-outing'
+  | 'blanket'
+  | 'phone'
+  | 'yawn'
   | 'sleepy'
-  | 'eating';
+  | 'eating'
+  | 'roll'
+  | 'thermo';
 
 export type ColdSensitivity = 'cold' | 'normal' | 'warm';
 
