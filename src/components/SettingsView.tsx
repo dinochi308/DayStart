@@ -31,6 +31,7 @@ import {
 
 interface SettingsViewProps {
   settings: UserSettings;
+  resolvedTone: 'light' | 'dark';
   onChange: (updater: (prev: UserSettings) => UserSettings) => void;
   onOpenCityPicker: () => void;
   onTriggerLiveBanner: () => void;
@@ -47,6 +48,7 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
       tags: ['19°–24°C', '不用帶傘', '適合出門'],
       accent: 'holiday',
       mood: 'holiday-outing',
+      weatherFx: 'sun',
       isPreview: true,
     },
   },
@@ -59,18 +61,20 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
       tags: ['14°–18°C', '記得帶傘', '適合宅在家'],
       accent: 'cozy',
       mood: 'cozy-home',
+      weatherFx: 'rain',
       isPreview: true,
     },
   },
   {
-    label: '預覽：明日節日預告',
+    label: '預覽：冬日節日預告',
     banner: {
-      title: '台北市 · 21° 多雲時晴',
+      title: '台北市 · 11° 寒流微霧',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '17–24°C 洋蔥式外套、帶折疊傘；明天端午節 🍊',
-      tags: ['17°–24°C', '帶折疊傘', '明日：端午節'],
-      accent: 'holiday',
-      mood: 'party',
+      body: '9–13°C 偏冷穿厚外套、不用帶傘；明天冬至 🍊',
+      tags: ['9°–13°C', '不用帶傘', '明日：冬至'],
+      accent: 'sky',
+      mood: 'cold',
+      weatherFx: 'winter',
       isPreview: true,
     },
   },
@@ -104,12 +108,42 @@ const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
   { mood: 'sleepy', label: '趴平午睡' },
 ];
 
-const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
-  { id: 'warm-slate', label: '暖可可暗色', bg: '#1F1B18', accent: '#E89A54' },
-  { id: 'forest', label: '深邃墨綠', bg: '#16201B', accent: '#7DA37E' },
-  { id: 'dusk-plum', label: '暮色莓紫', bg: '#201A29', accent: '#D6B2EE' },
-  { id: 'obsidian', label: '純粹曜石黑', bg: '#1B1918', accent: '#E89A54' },
-  { id: 'midnight', label: '靜夜深藍', bg: '#16202E', accent: '#7AB8E8' },
+const THEME_PALETTE_OPTIONS: Array<{
+  id: DarkPalette;
+  label: string;
+  light: { bg: string; accent: string; border: string };
+  dark: { bg: string; accent: string; border: string };
+}> = [
+  {
+    id: 'warm-slate',
+    label: '巴拉暖棕',
+    light: { bg: '#FDF8EE', accent: '#E0873E', border: 'rgba(138, 92, 56, 0.25)' },
+    dark: { bg: '#1F1B18', accent: '#E89A54', border: 'rgba(255, 224, 190, 0.24)' },
+  },
+  {
+    id: 'forest',
+    label: '森林泡湯',
+    light: { bg: '#F1F5F0', accent: '#5E8B61', border: 'rgba(54, 88, 59, 0.25)' },
+    dark: { bg: '#18201B', accent: '#7DA37E', border: 'rgba(224, 240, 228, 0.24)' },
+  },
+  {
+    id: 'dusk-plum',
+    label: '黃昏微醺',
+    light: { bg: '#FCF2F0', accent: '#D9847F', border: 'rgba(145, 76, 74, 0.25)' },
+    dark: { bg: '#201922', accent: '#C292B0', border: 'rgba(245, 224, 240, 0.24)' },
+  },
+  {
+    id: 'midnight',
+    label: '晴空靜夜',
+    light: { bg: '#F0F5FA', accent: '#5A8BB8', border: 'rgba(54, 92, 132, 0.25)' },
+    dark: { bg: '#171D26', accent: '#7CA6D1', border: 'rgba(218, 232, 250, 0.24)' },
+  },
+  {
+    id: 'obsidian',
+    label: '極簡黑白',
+    light: { bg: '#F4F3F1', accent: '#66625E', border: 'rgba(40, 38, 35, 0.26)' },
+    dark: { bg: '#141414', accent: '#D4D4D4', border: 'rgba(255, 255, 255, 0.3)' },
+  },
 ];
 
 const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [
@@ -124,6 +158,7 @@ const EFFECT_PREVIEW_OPTIONS: Array<{ id: EffectPreview; label: string }> = [
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
+  resolvedTone,
   onChange,
   onOpenCityPicker,
   onTriggerLiveBanner,
@@ -581,18 +616,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-panel settings-group">
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">玻璃氛圍色調</span>
+              <span className="settings-row__label">外觀模式</span>
               <span className="settings-row__desc">
-                {settings.theme === 'light'
-                  ? '目前為奶油淺色；切換至「暖夜深色」或「跟隨天色」可自訂 5 種暗色色調'
-                  : '「跟隨天色」會依目前日夜與晴雨自動調整玻璃光感'}
+                切換淺色或深色介面；「跟隨天色」會依日夜自動切換
               </span>
             </div>
             <div className="segment-control">
               {(
                 [
-                  { id: 'light', label: '奶油淺色' },
-                  { id: 'dark', label: '暖夜深色' },
+                  { id: 'light', label: '淺色' },
+                  { id: 'dark', label: '深色' },
                   { id: 'auto', label: '跟隨天色' },
                 ] as Array<{ id: ThemeMode; label: string }>
               ).map((item) => (
@@ -610,44 +643,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {settings.theme !== 'light' && (
-            <div className="settings-row settings-row--stacked">
-              <div className="settings-row__info">
-                <span className="settings-row__label">暗色玻璃色調</span>
-                <span className="settings-row__desc">切換至暖夜深色或跟隨天色進入夜晚時生效</span>
-              </div>
-              <div className="palette-grid">
-                {DARK_PALETTE_OPTIONS.map((opt) => {
-                  const active = (settings.darkPalette ?? 'warm-slate') === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        onChange((prev) => ({
-                          ...prev,
-                          darkPalette: opt.id,
-                        }))
-                      }
-                      className={`option-chip-btn ${active ? 'option-chip-btn--selected' : ''}`}
-                    >
-                      <span
-                        style={{
-                          width: 15,
-                          height: 15,
-                          borderRadius: '50%',
-                          background: `linear-gradient(135deg, ${opt.bg} 45%, ${opt.accent} 100%)`,
-                          border: '1px solid rgba(255,255,255,0.28)',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label">主題色調</span>
+              <span className="settings-row__desc">
+                自動對應目前{resolvedTone === 'dark' ? '深色' : '淺色'}模式的低彩度質感色票
+              </span>
             </div>
-          )}
+            <div className="palette-grid">
+              {THEME_PALETTE_OPTIONS.map((opt) => {
+                const active = (settings.darkPalette ?? 'warm-slate') === opt.id;
+                const swatch = resolvedTone === 'dark' ? opt.dark : opt.light;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      onChange((prev) => ({
+                        ...prev,
+                        darkPalette: opt.id,
+                      }))
+                    }
+                    className={`option-chip-btn ${active ? 'option-chip-btn--selected' : ''}`}
+                  >
+                    <span
+                      style={{
+                        width: 15,
+                        height: 15,
+                        borderRadius: '50%',
+                        background: `linear-gradient(135deg, ${swatch.bg} 46%, ${swatch.accent} 100%)`,
+                        border: `1px solid ${swatch.border}`,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="settings-row">
             <div className="settings-row__info">

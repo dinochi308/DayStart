@@ -140,27 +140,56 @@ export const App: React.FC = () => {
     return isDay ? 'light' : 'dark';
   }, [settings.theme, weather]);
 
-  const activeDarkPalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
+  const activePalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
+
+  const isWinterSnow = useMemo(() => {
+    if (!(settings.weatherEffectsEnabled ?? true)) return false;
+    const preview = settings.effectPreview ?? 'auto';
+    if (preview === 'winter') return true;
+    if (preview !== 'auto') return false;
+    const month = new Date().getMonth() + 1;
+    const code = weather?.current.weatherCode ?? 1;
+    const isSnowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const isColdSnap = (weather?.current.temp ?? 20) <= 14;
+    return month === 12 || month === 1 || month === 2 || isSnowCode || isColdSnap;
+  }, [settings.weatherEffectsEnabled, settings.effectPreview, weather]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-tone', resolvedTone);
-    document.documentElement.setAttribute('data-dark-palette', activeDarkPalette);
+    document.documentElement.setAttribute('data-palette', activePalette);
+    document.documentElement.setAttribute('data-season-snow', isWinterSnow ? 'true' : 'false');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const lightHex: Record<DarkPalette, string> = {
+      'warm-slate': '#fdf8ee',
+      forest: '#f1f5f0',
+      'dusk-plum': '#fcf2f0',
+      midnight: '#f0f5fa',
+      obsidian: '#f4f3f1',
+    };
     const darkHex: Record<DarkPalette, string> = {
       'warm-slate': '#141210',
-      forest: '#111714',
-      'dusk-plum': '#17131c',
-      obsidian: '#121110',
-      midnight: '#101620',
+      forest: '#101512',
+      'dusk-plum': '#151116',
+      midnight: '#0f131a',
+      obsidian: '#0a0a0a',
     };
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTone === 'dark' ? darkHex[activeDarkPalette] : '#fff6db');
+      metaTheme.setAttribute(
+        'content',
+        resolvedTone === 'dark' ? darkHex[activePalette] : lightHex[activePalette]
+      );
     }
-  }, [resolvedTone, activeDarkPalette]);
+  }, [resolvedTone, activePalette, isWinterSnow]);
 
   const handlePreviewLiveBanner = () => {
     if (!weather || !briefing) return;
-    const next = briefingToTopBanner(briefing, weather, true, settings.mascotName);
+    const next = briefingToTopBanner(
+      briefing,
+      weather,
+      true,
+      settings.mascotName,
+      settings.effectPreview ?? 'auto'
+    );
     setBanner(next);
     if (settings.systemNotifyEnabled) {
       fireSystemNotification(next);
@@ -201,7 +230,7 @@ export const App: React.FC = () => {
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
         resolvedTone={resolvedTone}
-        darkPalette={activeDarkPalette}
+        palette={activePalette}
         weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}
         effectPreview={settings.effectPreview ?? 'auto'}
       />
@@ -305,6 +334,7 @@ export const App: React.FC = () => {
           {activeTab === 'settings' && (
             <SettingsView
               settings={settings}
+              resolvedTone={resolvedTone}
               onChange={setSettings}
               onOpenCityPicker={() => setCityPickerOpen(true)}
               onTriggerLiveBanner={handlePreviewLiveBanner}

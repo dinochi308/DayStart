@@ -54,6 +54,7 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
   };
 
   const bannerMood = notification.mood ?? accentToMood(notification.accent);
+  const weatherFx = notification.weatherFx ?? 'none';
 
   return (
     <div className="top-banner-host" role="status" aria-live="polite">
@@ -62,6 +63,22 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
         onClick={() => setExpanded((v) => !v)}
         title={expanded ? '點擊收合' : '點擊展開完整通知'}
       >
+        {weatherFx === 'winter' && (
+          <div className="banner-fx banner-fx--winter" aria-hidden="true">
+            <span className="banner-snow-dot banner-snow-dot--1" />
+            <span className="banner-snow-dot banner-snow-dot--2" />
+            <span className="banner-snow-dot banner-snow-dot--3" />
+          </div>
+        )}
+        {weatherFx === 'rain' && (
+          <div className="banner-fx banner-fx--rain" aria-hidden="true">
+            <span className="banner-rain-bead banner-rain-bead--1" />
+            <span className="banner-rain-bead banner-rain-bead--2" />
+            <span className="banner-rain-bead banner-rain-bead--3" />
+          </div>
+        )}
+        {weatherFx === 'sun' && <div className="banner-fx banner-fx--sun" aria-hidden="true" />}
+
         <div className="top-banner__row">
           <div className="top-banner__icon">
             <CapybaraMascot mood={bannerMood} size={46} />

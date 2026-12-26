@@ -3,6 +3,7 @@ import {
   CapybaraMood,
   ColdSensitivity,
   DayWorkStatus,
+  EffectPreview,
   HolidayInfo,
   MorningBriefing,
   OutingAdvice,
@@ -369,7 +370,8 @@ export function briefingToTopBanner(
   briefing: MorningBriefing,
   weather: AggregatedWeather,
   isPreview = false,
-  mascotName = '巴拉'
+  mascotName = '巴拉',
+  effectPreview: EffectPreview = 'auto'
 ): TopBannerNotification {
   const mName = mascotName.trim() || '巴拉';
 
@@ -478,6 +480,38 @@ export function briefingToTopBanner(
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
+  const month = now.getMonth() + 1;
+  const code = weather.today.weatherCode;
+  const isSnowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
+
+  let weatherFx: TopBannerNotification['weatherFx'] = 'none';
+  if (effectPreview === 'winter') {
+    weatherFx = 'winter';
+  } else if (effectPreview === 'light-rain' || effectPreview === 'heavy-storm') {
+    weatherFx = 'rain';
+  } else if (effectPreview === 'summer') {
+    weatherFx = 'sun';
+  } else if (
+    !isSnowCode &&
+    (briefing.umbrella.needed === 'must' ||
+      briefing.umbrella.needed === 'recommended' ||
+      (code >= 51 && code <= 67) ||
+      (code >= 80 && code <= 82) ||
+      code >= 95)
+  ) {
+    weatherFx = 'rain';
+  } else if (
+    isSnowCode ||
+    weather.current.temp <= 15 ||
+    weather.today.maxTemp <= 16 ||
+    month === 12 ||
+    month === 1 ||
+    month === 2
+  ) {
+    weatherFx = 'winter';
+  } else if (code <= 2 || weather.today.maxTemp >= 25) {
+    weatherFx = 'sun';
+  }
 
   return {
     id: `${briefing.id}-${Date.now()}`,
@@ -488,6 +522,7 @@ export function briefingToTopBanner(
     timestamp: `${hh}:${mm}`,
     accent,
     mood,
+    weatherFx,
     isPreview,
   };
 }

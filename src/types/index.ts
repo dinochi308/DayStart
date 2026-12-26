@@ -217,6 +217,7 @@ export interface TopBannerNotification {
   timestamp: string;
   accent: 'sky' | 'sun' | 'rain' | 'holiday' | 'cozy';
   mood?: CapybaraMood;
+  weatherFx?: 'winter' | 'rain' | 'sun' | 'none';
   isPreview?: boolean;
 }
 
