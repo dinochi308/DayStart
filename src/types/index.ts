@@ -1,0 +1,210 @@
+export type TabId = 'today' | 'schedule' | 'settings';
+
+export type ThemeMode = 'auto' | 'light' | 'dark';
+
+export type ColdSensitivity = 'cold' | 'normal' | 'warm';
+
+export type WorkMode = 'red-day-off' | 'shift';
+
+export type ShiftCode = 'morning' | 'afternoon' | 'night' | 'overnight' | 'off' | 'leave' | 'remote';
+
+export interface CityLocation {
+  id: string;
+  name: string;
+  region: string;
+  country: string;
+  lat: number;
+  lon: number;
+  timezone: string;
+}
+
+export interface HourlyPoint {
+  time: string; // ISO string or YYYY-MM-DDTHH:00
+  hour: number;
+  temp: number;
+  apparentTemp: number;
+  precipProb: number; // 0-100
+  precipMm: number;
+  weatherCode: number;
+  windSpeed: number; // km/h
+  humidity: number; // 0-100
+  uvIndex: number;
+}
+
+export interface WeatherSourceReading {
+  id: string;
+  name: string;
+  shortName: string;
+  provider: string;
+  status: 'ok' | 'error' | 'disabled';
+  weight: number;
+  currentTemp?: number;
+  todayMax?: number;
+  todayMin?: number;
+  maxRainProb?: number;
+  weatherCode?: number;
+  updatedAt?: string;
+  errorMessage?: string;
+}
+
+export interface DayForecastSummary {
+  date: string; // YYYY-MM-DD
+  maxTemp: number;
+  minTemp: number;
+  maxRainProb: number;
+  totalPrecipMm: number;
+  weatherCode: number;
+  maxWindSpeed: number;
+  maxUvIndex: number;
+  sunrise?: string;
+  sunset?: string;
+}
+
+export interface AggregatedWeather {
+  location: CityLocation;
+  fetchedAt: string;
+  isFallback: boolean;
+  current: {
+    temp: number;
+    apparentTemp: number;
+    humidity: number;
+    windSpeed: number;
+    weatherCode: number;
+    isDay: boolean;
+    uvIndex: number;
+    aqi: number | null;
+    pm25: number | null;
+  };
+  today: DayForecastSummary;
+  tomorrow: DayForecastSummary;
+  hourlyToday: HourlyPoint[];
+  hourlyTomorrow: HourlyPoint[];
+  sources: WeatherSourceReading[];
+  confidence: number; // 0-100 agreement score across weather models
+  tempSpread: number; // max difference across active models (°C)
+  rainSpread: number; // max difference across active models (%)
+}
+
+export interface HolidayInfo {
+  date: string; // YYYY-MM-DD
+  name: string;
+  isRedDay: boolean;
+  isMakeupWorkday?: boolean;
+  category: 'national' | 'weekend' | 'festival' | 'solar-term' | 'makeup';
+  note?: string;
+}
+
+export interface ShiftEntry {
+  date: string; // YYYY-MM-DD
+  code: ShiftCode;
+  customLabel?: string;
+  startTime?: string;
+  endTime?: string;
+  note?: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  startTime?: string; // HH:mm
+  endTime?: string; // HH:mm
+  allDay?: boolean;
+  location?: string;
+  source: 'manual' | 'ics-file' | 'ical-url';
+  calendarName?: string;
+}
+
+export interface CalendarSubscription {
+  id: string;
+  name: string;
+  url: string;
+  lastSyncedAt?: string;
+  eventCount: number;
+  status: 'idle' | 'ok' | 'cors-blocked' | 'error';
+  errorMessage?: string;
+}
+
+export interface DayWorkStatus {
+  date: string;
+  isOffWork: boolean;
+  isRedDay: boolean;
+  isFreeAllDay: boolean; // Off work AND no scheduled events
+  reasonTitle: string; // e.g. "週末紅休", "國定假日 · 元旦", "早班 08:30", "排休"
+  reasonDetail: string;
+  shift?: ShiftEntry;
+  holiday?: HolidayInfo | null;
+  events: CalendarEvent[];
+}
+
+export interface OutfitAdvice {
+  headline: string;
+  layers: string[];
+  detail: string;
+  tempSwingNote: string;
+  accessoryTips: string[];
+}
+
+export interface UmbrellaAdvice {
+  needed: 'must' | 'recommended' | 'optional' | 'none';
+  label: string;
+  detail: string;
+  peakRainWindow?: string;
+}
+
+export interface OutingAdvice {
+  applicable: boolean; // true when today is off-duty & free (or softly shown on free days)
+  verdict: 'go-out' | 'indoor-or-morning' | 'stay-home';
+  score: number; // 0-100
+  headline: string;
+  detail: string;
+  ideas: string[];
+}
+
+export interface MorningBriefing {
+  id: string;
+  generatedAt: string;
+  greeting: string;
+  shortTitle: string;
+  humanSummary: string;
+  tomorrowHolidayHighlight: string | null;
+  redDayBannerText: string | null;
+  outfit: OutfitAdvice;
+  umbrella: UmbrellaAdvice;
+  outing: OutingAdvice;
+  dayStatus: DayWorkStatus;
+  tomorrowHoliday: HolidayInfo | null;
+  tomorrowIsRedDay: boolean;
+}
+
+export interface TopBannerNotification {
+  id: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  tags: string[];
+  timestamp: string;
+  accent: 'sky' | 'sun' | 'rain' | 'holiday' | 'cozy';
+  isPreview?: boolean;
+}
+
+export interface UserSettings {
+  userName: string;
+  location: CityLocation;
+  theme: ThemeMode;
+  coldSensitivity: ColdSensitivity;
+  workMode: WorkMode;
+  morningNotifyEnabled: boolean;
+  weekdayNotifyTime: string; // HH:mm
+  holidayNotifyTime: string; // HH:mm (sleep in a bit on red days!)
+  useHolidayDelayTime: boolean;
+  notifyOnOpenMorning: boolean;
+  systemNotifyEnabled: boolean;
+  sources: {
+    ecmwf: boolean;
+    jma: boolean;
+    gfs: boolean;
+    bestMatch: boolean;
+    cwaApiKey: string;
+  };
+}
