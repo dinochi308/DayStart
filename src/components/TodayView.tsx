@@ -42,8 +42,6 @@ const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五',
 const PLAY_MOODS: CapybaraMood[] = [
   'sunny',
   'holiday-outing',
-  'rainy',
-  'storm',
   'cold',
   'cozy-home',
   'hot',

@@ -76,14 +76,12 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
 
 const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
   { mood: 'sunny', label: '頂橘發呆' },
-  { mood: 'rainy', label: '撐藍傘' },
-  { mood: 'storm', label: '黃色雨衣' },
-  { mood: 'cold', label: '裹奶油毯' },
-  { mood: 'cozy-home', label: '木桶泡湯' },
-  { mood: 'hot', label: '靠枕滑手機' },
-  { mood: 'holiday-outing', label: '伸大懶腰' },
-  { mood: 'eating', label: '嚼嚼吃菜' },
   { mood: 'sleepy', label: '趴平午睡' },
+  { mood: 'hot', label: '靠枕滑手機' },
+  { mood: 'cozy-home', label: '木桶泡湯' },
+  { mood: 'eating', label: '嚼嚼吃菜' },
+  { mood: 'cold', label: '裹奶油毯' },
+  { mood: 'holiday-outing', label: '伸大懶腰' },
 ];
 
 const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
