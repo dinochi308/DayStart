@@ -41,12 +41,13 @@ const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五',
 
 const PLAY_MOODS: CapybaraMood[] = [
   'sunny',
+  'holiday-outing',
   'rainy',
   'storm',
   'cold',
-  'hot',
   'cozy-home',
-  'holiday-outing',
+  'hot',
+  'eating',
   'sleepy',
 ];
 
@@ -111,11 +112,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setPetBubble(line);
   };
 
+  const handleStretchYawn = () => {
+    setCapyAction('yawning');
+    setActionNonce((n) => n + 1);
+    setPetBubble(`啊～～伸個大懶腰，全身都鬆開了 🍊✨`);
+  };
+
   const handleCycleOutfit = () => {
     const nextIdx = manualMoodIdx === null ? (PLAY_MOODS.indexOf(autoMood) + 1) % PLAY_MOODS.length : manualMoodIdx + 1;
     if (nextIdx >= PLAY_MOODS.length) {
       setManualMoodIdx(null);
-      setPetBubble(`換回今天天氣的專屬造型囉！`);
+      setPetBubble(`換回今天天氣的專屬姿勢囉！`);
     } else {
       setManualMoodIdx(nextIdx);
       const nextMeta = getCapybaraMoodMeta(PLAY_MOODS[nextIdx], mName);
@@ -226,7 +233,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <div className="capy-podium">
               <CapybaraMascot
                 mood={capyMood}
-                size={128}
+                size={136}
                 interactive
                 action={capyAction}
                 actionNonce={actionNonce}
@@ -238,10 +245,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 摸摸頭
               </button>
               <button type="button" className="capy-mini-btn" onClick={handleFeedOrange}>
-                餵橘子 🍊
+                餵菜菜 🥬
+              </button>
+              <button type="button" className="capy-mini-btn" onClick={handleStretchYawn}>
+                伸懶腰
               </button>
               <button type="button" className="capy-mini-btn" onClick={handleCycleOutfit}>
-                換造型
+                換姿勢
               </button>
             </div>
           </div>

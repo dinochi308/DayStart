@@ -14,7 +14,8 @@ export type CapybaraMood =
   | 'hot'
   | 'cozy-home'
   | 'holiday-outing'
-  | 'sleepy';
+  | 'sleepy'
+  | 'eating';
 
 export type ColdSensitivity = 'cold' | 'normal' | 'warm';
 

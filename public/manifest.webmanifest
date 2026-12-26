@@ -1,19 +1,19 @@
 {
-  "name": "DayStart 晨光",
+  "name": "DayStart 巴拉晨光",
   "short_name": "DayStart",
-  "description": "手機與電腦通用的簡約 Apple 玻璃風格每日天氣、穿搭、紅休與行程通知助手",
+  "description": "卡比巴拉小精靈陪伴的簡約 Apple 玻璃風格每日天氣、穿搭、紅休與行程助手",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0F172A",
-  "theme_color": "#7EA5CE",
+  "background_color": "#FFF7DF",
+  "theme_color": "#FFF6DB",
   "orientation": "portrait-primary",
   "lang": "zh-Hant",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./capy/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

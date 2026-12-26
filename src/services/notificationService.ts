@@ -29,8 +29,8 @@ export async function fireSystemNotification(banner: TopBannerNotification): Pro
 
   const options: NotificationOptions = {
     body: banner.body,
-    icon: './icon.svg',
-    badge: './icon.svg',
+    icon: './capy/icon.png',
+    badge: './capy/icon.png',
     tag: 'daystart-morning-briefing',
     silent: false,
   };

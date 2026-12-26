@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BellRing, CalendarDays, MapPin, SlidersHorizontal, Sun } from 'lucide-react';
+import { BellRing, CalendarDays, MapPin, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import {
   AggregatedWeather,
   CalendarEvent,
@@ -30,7 +30,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
   mascotName: '巴拉',
   location: DEFAULT_CITY,
-  theme: 'auto',
+  theme: 'light',
   darkPalette: 'warm-slate',
   weatherEffectsEnabled: true,
   effectPreview: 'auto',
@@ -53,7 +53,7 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('today');
-  const [settings, setSettings] = useLocalStorage<UserSettings>('daystart_settings_v1', DEFAULT_SETTINGS);
+  const [settings, setSettings] = useLocalStorage<UserSettings>('daystart_settings_v2', DEFAULT_SETTINGS);
   const [shifts, setShifts] = useLocalStorage<Record<string, ShiftEntry>>('daystart_shifts_v1', {});
   const [events, setEvents] = useLocalStorage<CalendarEvent[]>('daystart_events_v1', []);
   const [subscriptions, setSubscriptions] = useLocalStorage<CalendarSubscription[]>(
@@ -152,7 +152,7 @@ export const App: React.FC = () => {
       midnight: '#0e1624',
     };
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTone === 'dark' ? darkHex[activeDarkPalette] : '#d7e8f8');
+      metaTheme.setAttribute('content', resolvedTone === 'dark' ? darkHex[activeDarkPalette] : '#fff6db');
     }
   }, [resolvedTone, activeDarkPalette]);
 
@@ -210,7 +210,7 @@ export const App: React.FC = () => {
         {/* ===== Minimalist Top Bar ===== */}
         <header className="app-header">
           <div className="brand-cluster">
-            <img src="./icon.svg" alt="DayStart" className="brand-mark" />
+            <img src="./capy/icon.png" alt="DayStart 巴拉" className="brand-mark" />
             <button
               type="button"
               className="glass-pill city-trigger"
@@ -240,6 +240,24 @@ export const App: React.FC = () => {
           </nav>
 
           <div className="header-actions">
+            <button
+              type="button"
+              className="glass-pill icon-pill-btn icon-pill-btn--square"
+              onClick={() =>
+                setSettings((prev) => ({
+                  ...prev,
+                  theme: resolvedTone === 'dark' ? 'light' : 'dark',
+                }))
+              }
+              title={resolvedTone === 'dark' ? '切換奶油淺色風格' : '切換暖夜深色風格'}
+              aria-label={resolvedTone === 'dark' ? '切換奶油淺色風格' : '切換暖夜深色風格'}
+            >
+              {resolvedTone === 'dark' ? (
+                <Sun size={15} style={{ color: 'var(--accent-amber)' }} />
+              ) : (
+                <Moon size={15} style={{ color: 'var(--ink-secondary)' }} />
+              )}
+            </button>
             <button
               type="button"
               className="glass-pill icon-pill-btn"

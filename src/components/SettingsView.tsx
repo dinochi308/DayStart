@@ -75,14 +75,15 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
 ];
 
 const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
-  { mood: 'sunny', label: '晴朗頂橘' },
-  { mood: 'rainy', label: '撐傘出門' },
-  { mood: 'storm', label: '雷雨小雨衣' },
-  { mood: 'cold', label: '天冷圍圍巾' },
-  { mood: 'hot', label: '炎夏墨鏡' },
-  { mood: 'cozy-home', label: '休假泡溫泉' },
-  { mood: 'holiday-outing', label: '紅休小草帽' },
-  { mood: 'sleepy', label: '深夜打盹' },
+  { mood: 'sunny', label: '頂橘發呆' },
+  { mood: 'rainy', label: '撐藍傘' },
+  { mood: 'storm', label: '黃色雨衣' },
+  { mood: 'cold', label: '裹奶油毯' },
+  { mood: 'cozy-home', label: '木桶泡湯' },
+  { mood: 'hot', label: '靠枕滑手機' },
+  { mood: 'holiday-outing', label: '伸大懶腰' },
+  { mood: 'eating', label: '嚼嚼吃菜' },
+  { mood: 'sleepy', label: '趴平午睡' },
 ];
 
 const DARK_PALETTE_OPTIONS: Array<{ id: DarkPalette; label: string; bg: string; accent: string }> = [
@@ -319,7 +320,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     gap: 4,
                   }}
                 >
-                  <CapybaraMascot mood={item.mood} size={58} interactive />
+                  <CapybaraMascot mood={item.mood} size={74} interactive />
                   <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
                     {item.label}
                   </span>
@@ -475,9 +476,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="segment-control">
               {(
                 [
+                  { id: 'light', label: '奶油淺色' },
+                  { id: 'dark', label: '暖夜深色' },
                   { id: 'auto', label: '跟隨天色' },
-                  { id: 'light', label: '晨霧淺色' },
-                  { id: 'dark', label: '靜夜深色' },
                 ] as Array<{ id: ThemeMode; label: string }>
               ).map((item) => (
                 <button

@@ -479,7 +479,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   border: '1px solid var(--glass-border-subtle)',
                 }}
               >
-                <CapybaraMascot mood={selectedStatus.isOffWork ? 'cozy-home' : 'sunny'} size={44} />
+                <CapybaraMascot mood={selectedStatus.isOffWork ? 'cozy-home' : 'hot'} size={58} interactive />
                 <div className="subtle-note">
                   這天目前空空的喔～若休假，水豚小精靈會自動幫你判斷適合出門散步還是宅家耍廢！
                 </div>

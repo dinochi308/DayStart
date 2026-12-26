@@ -55,9 +55,10 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
       ? effectPreview
       : getCurrentSeason();
 
-  let bg = 'linear-gradient(155deg, #d7e8f8 0%, #edf4fb 52%, #f6f2eb 100%)';
-  let orb1 = 'radial-gradient(circle, rgba(255, 224, 158, 0.72) 0%, rgba(255, 224, 158, 0) 70%)';
-  let orb2 = 'radial-gradient(circle, rgba(132, 186, 245, 0.58) 0%, rgba(132, 186, 245, 0) 70%)';
+  // Warm Butter-Cream Capybara Signature Backdrop
+  let bg = 'linear-gradient(155deg, #fff9e6 0%, #fdf0d2 52%, #fbe0b7 100%)';
+  let orb1 = 'radial-gradient(circle, rgba(255, 214, 134, 0.72) 0%, rgba(255, 214, 134, 0) 70%)';
+  let orb2 = 'radial-gradient(circle, rgba(252, 198, 172, 0.56) 0%, rgba(252, 198, 172, 0) 70%)';
 
   if (resolvedTone === 'dark') {
     const preset = DARK_PALETTE_SKY[darkPalette] || DARK_PALETTE_SKY['warm-slate'];
@@ -66,34 +67,30 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
     orb2 = preset.orb2;
 
     if (effectPreview === 'heavy-storm' || (effectPreview === 'auto' && group === 'storm')) {
-      bg = 'linear-gradient(160deg, #0b1019 0%, #161f2e 55%, #1d2636 100%)';
-      orb1 = 'radial-gradient(circle, rgba(110, 146, 200, 0.34) 0%, rgba(110, 146, 200, 0) 70%)';
+      bg = 'linear-gradient(160deg, #12151f 0%, #1c2230 55%, #242936 100%)';
+      orb1 = 'radial-gradient(circle, rgba(180, 165, 140, 0.28) 0%, rgba(180, 165, 140, 0) 70%)';
     }
   } else {
     if (effectPreview === 'heavy-storm' || (effectPreview === 'auto' && group === 'storm')) {
-      bg = 'linear-gradient(155deg, #98a9be 0%, #b7c5d6 52%, #a8b7c9 100%)';
-      orb1 = 'radial-gradient(circle, rgba(124, 150, 186, 0.55) 0%, rgba(124, 150, 186, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(100, 124, 158, 0.45) 0%, rgba(100, 124, 158, 0) 70%)';
+      bg = 'linear-gradient(155deg, #dcd9d0 0%, #e7e2d6 52%, #d5d8de 100%)';
+      orb1 = 'radial-gradient(circle, rgba(168, 184, 206, 0.58) 0%, rgba(168, 184, 206, 0) 70%)';
+      orb2 = 'radial-gradient(circle, rgba(230, 202, 160, 0.45) 0%, rgba(230, 202, 160, 0) 70%)';
     } else if (effectPreview === 'light-rain' || (effectPreview === 'auto' && (group === 'rain' || group === 'drizzle'))) {
-      bg = 'linear-gradient(155deg, #c2d2e4 0%, #d8e2ee 52%, #cbd8e6 100%)';
-      orb1 = 'radial-gradient(circle, rgba(126, 164, 212, 0.56) 0%, rgba(126, 164, 212, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(164, 188, 214, 0.52) 0%, rgba(164, 188, 214, 0) 70%)';
+      bg = 'linear-gradient(155deg, #f3efe4 0%, #e8eef4 54%, #f7ebd9 100%)';
+      orb1 = 'radial-gradient(circle, rgba(154, 198, 236, 0.55) 0%, rgba(154, 198, 236, 0) 70%)';
+      orb2 = 'radial-gradient(circle, rgba(248, 212, 166, 0.52) 0%, rgba(248, 212, 166, 0) 70%)';
     } else if (season === 'spring') {
-      bg = 'linear-gradient(155deg, #e7e9f5 0%, #f6edf2 52%, #f4efe8 100%)';
-      orb1 = 'radial-gradient(circle, rgba(248, 198, 214, 0.68) 0%, rgba(248, 198, 214, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(176, 206, 240, 0.52) 0%, rgba(176, 206, 240, 0) 70%)';
+      bg = 'linear-gradient(155deg, #fff6eb 0%, #fdefec 52%, #fce6cf 100%)';
+      orb1 = 'radial-gradient(circle, rgba(252, 196, 208, 0.65) 0%, rgba(252, 196, 208, 0) 70%)';
+      orb2 = 'radial-gradient(circle, rgba(255, 224, 162, 0.58) 0%, rgba(255, 224, 162, 0) 70%)';
     } else if (season === 'summer') {
-      bg = 'linear-gradient(155deg, #cde5fa 0%, #ebf4fc 52%, #f9f3e3 100%)';
-      orb1 = 'radial-gradient(circle, rgba(255, 224, 138, 0.72) 0%, rgba(255, 224, 138, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(118, 190, 248, 0.56) 0%, rgba(118, 190, 248, 0) 70%)';
+      bg = 'linear-gradient(155deg, #fff9e3 0%, #fef3d4 52%, #e6f2fb 100%)';
+      orb1 = 'radial-gradient(circle, rgba(255, 214, 120, 0.72) 0%, rgba(255, 214, 120, 0) 70%)';
+      orb2 = 'radial-gradient(circle, rgba(154, 208, 248, 0.46) 0%, rgba(154, 208, 248, 0) 70%)';
     } else if (season === 'autumn') {
-      bg = 'linear-gradient(155deg, #e8dfd4 0%, #f3ece4 52%, #efe5d8 100%)';
-      orb1 = 'radial-gradient(circle, rgba(232, 182, 134, 0.62) 0%, rgba(232, 182, 134, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(188, 196, 208, 0.45) 0%, rgba(188, 196, 208, 0) 70%)';
-    } else if (effectPreview === 'auto' && (group === 'cloudy' || group === 'fog')) {
-      bg = 'linear-gradient(155deg, #d8e2ec 0%, #eaeff4 54%, #e2e8ef 100%)';
-      orb1 = 'radial-gradient(circle, rgba(176, 198, 224, 0.52) 0%, rgba(176, 198, 224, 0) 70%)';
-      orb2 = 'radial-gradient(circle, rgba(238, 226, 208, 0.54) 0%, rgba(238, 226, 208, 0) 70%)';
+      bg = 'linear-gradient(155deg, #fcf3e3 0%, #f9e8ce 52%, #f4d8b8 100%)';
+      orb1 = 'radial-gradient(circle, rgba(242, 184, 122, 0.65) 0%, rgba(242, 184, 122, 0) 70%)';
+      orb2 = 'radial-gradient(circle, rgba(244, 208, 164, 0.52) 0%, rgba(244, 208, 164, 0) 70%)';
     }
   }
 
