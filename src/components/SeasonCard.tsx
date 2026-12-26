@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { SeasonKey } from '../types';
+import { CausticTarget, causticsEngine } from '../services/causticsEngine';
 
 interface SeasonCardProps {
   as?: 'section' | 'article' | 'div';
@@ -12,235 +13,126 @@ interface SeasonCardProps {
   children: React.ReactNode;
 }
 
-interface Ripple {
-  x: number;
-  y: number;
-  r: number;
-  maxR: number;
-  alpha: number;
-}
-
 /**
- * Summer Interactive Water-Ripple & Caustics Surface (Canvas inside z-index: 1)
- * - Idle: serene steady slow wave motion & caustics shimmer
- * - Scroll / Pointer / Touch: accelerates waves & emits smooth expanding concentric ripples
- * - Release: exponentially eases back to calm steady idle motion
+ * Pure-Transparent Sunlight Caustics Overlay (Canvas inside z-index: 1, background: transparent)
+ * - Powered by shared single-context WebGL Voronoi caustics engine (zero blue tint fill!)
+ * - Pauses automatically when scrolled off-screen via IntersectionObserver
+ * - Responds to scroll, pointermove, touchmove, and click with expanding concentric refraction ripples
  */
-const SummerWaterSurface: React.FC<{
+const SummerCausticsSurface: React.FC<{
   isDark: boolean;
+  cardIndex: number;
   hostRef: React.RefObject<HTMLElement | null>;
-}> = ({ isDark, hostRef }) => {
+}> = ({ isDark, cardIndex, hostRef }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const targetRef = useRef<CausticTarget | null>(null);
+
+  useEffect(() => {
+    if (targetRef.current) {
+      targetRef.current.isDark = isDark;
+      targetRef.current.needsStaticPaint = true;
+    }
+  }, [isDark]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const host = hostRef.current;
     if (!canvas || !host) return;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return;
 
-    const motionMq =
-      typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : null;
-
-    let width = host.clientWidth || 320;
-    let height = host.clientHeight || 180;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const resize = () => {
-      width = Math.max(120, host.clientWidth || 320);
-      height = Math.max(80, host.clientHeight || 180);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const syncSize = () => {
+      // Lightweight resolution scaled cleanly by CSS for crisp, smooth GPU caustics
+      const w = Math.max(160, Math.min(480, Math.round((host.clientWidth || 320) * 0.75)));
+      const h = Math.max(100, Math.min(340, Math.round((host.clientHeight || 180) * 0.75)));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        if (targetRef.current) targetRef.current.needsStaticPaint = true;
+      }
     };
-    resize();
+    syncSize();
 
-    const ro = new ResizeObserver(resize);
+    const target: CausticTarget = {
+      canvas,
+      ctx2d,
+      seedX: (cardIndex * 1.73 + 0.41) % 7.0,
+      seedY: (cardIndex * 2.19 + 0.83) % 7.0,
+      isDark,
+      isVisible: true,
+      energy: 0,
+      scrollShift: 0,
+      ripples: [],
+      needsStaticPaint: true,
+    };
+    targetRef.current = target;
+    causticsEngine.register(target);
+
+    const ro = new ResizeObserver(syncSize);
     ro.observe(host);
 
-    const ripples: Ripple[] = [];
-    let phase = Math.random() * Math.PI * 2;
-    let energy = 0; // 0 = steady idle; > 0 = boosted by scroll/pointer/touch
-    let scrollBias = 0;
-    let lastScrollY = window.scrollY;
-    let lastSpawnAt = 0;
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          target.isVisible = entry.isIntersecting;
+          if (entry.isIntersecting) {
+            target.needsStaticPaint = true;
+          }
+        },
+        { rootMargin: '60px 0px' }
+      );
+      io.observe(host);
+    }
 
-    const pushRipple = (x: number, y: number, boost = 0.55) => {
+    let lastMoveSpawn = 0;
+
+    const emitRipple = (clientX: number, clientY: number, strength: number, throttleMs: number) => {
       const now = performance.now();
-      if (now - lastSpawnAt < 85) return;
-      lastSpawnAt = now;
-      energy = Math.min(2.6, energy + boost);
-      ripples.push({
-        x,
-        y,
-        r: 6,
-        maxR: Math.min(180, Math.max(85, Math.min(width, height) * 0.65)),
-        alpha: isDark ? 0.34 : 0.42,
-      });
-      if (ripples.length > 7) ripples.shift();
+      if (throttleMs > 0 && now - lastMoveSpawn < throttleMs) return;
+      lastMoveSpawn = now;
+
+      const rect = host.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+
+      target.energy = Math.min(2.4, target.energy + strength * 0.65);
+      target.ripples.push({ x: nx, y: ny, age: 0, strength });
+      if (target.ripples.length > 6) target.ripples.shift();
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      const rect = host.getBoundingClientRect();
-      pushRipple(e.clientX - rect.left, e.clientY - rect.top, 0.45);
+      emitRipple(e.clientX, e.clientY, 0.55, 115);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!t) return;
-      const rect = host.getBoundingClientRect();
-      pushRipple(t.clientX - rect.left, t.clientY - rect.top, 0.55);
+      emitRipple(t.clientX, t.clientY, 0.68, 110);
     };
 
-    const handleScroll = () => {
-      const dy = window.scrollY - lastScrollY;
-      lastScrollY = window.scrollY;
-      const mag = Math.min(1.8, Math.abs(dy) * 0.025);
-      if (mag > 0.04) {
-        energy = Math.min(2.4, energy + mag);
-        scrollBias = Math.max(-1.6, Math.min(1.6, scrollBias + Math.sign(dy) * mag * 0.7));
-      }
+    const handleClick = (e: MouseEvent) => {
+      emitRipple(e.clientX, e.clientY, 0.95, 0);
     };
 
     host.addEventListener('pointermove', handlePointerMove, { passive: true });
     host.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('scroll', handleScroll, { passive: true });
-
-    let rafId = 0;
-    let prevNow = performance.now();
-
-    const drawFrame = (now: number) => {
-      rafId = 0;
-      const reduced = Boolean(motionMq?.matches);
-      const dt = Math.min(0.05, (now - prevNow) / 1000);
-      prevNow = now;
-
-      // Steady idle wave speed + smooth decay of interactive boost
-      const speed = reduced ? 0 : 0.95 + energy * 1.65;
-      phase += dt * speed;
-      energy *= Math.pow(0.22, dt); // Smoothly eases back to 0 within ~1.4s
-      if (energy < 0.01) energy = 0;
-      scrollBias *= Math.pow(0.18, dt);
-
-      ctx.clearRect(0, 0, width, height);
-
-      // 1. Soft sunlit aqua water caustic base tint
-      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-      if (isDark) {
-        bgGrad.addColorStop(0, 'rgba(96, 176, 214, 0.09)');
-        bgGrad.addColorStop(0.55, 'rgba(64, 146, 188, 0.04)');
-        bgGrad.addColorStop(1, 'rgba(128, 204, 232, 0.08)');
-      } else {
-        bgGrad.addColorStop(0, 'rgba(130, 214, 244, 0.14)');
-        bgGrad.addColorStop(0.55, 'rgba(202, 240, 252, 0.06)');
-        bgGrad.addColorStop(1, 'rgba(104, 198, 234, 0.15)');
-      }
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // 2. Layered undulating translucent water-wave caustics
-      const bands = 4;
-      const ampBase = 5.5 + energy * 5.2;
-      for (let b = 0; b < bands; b++) {
-        const yBase = ((b + 0.65) / bands) * height + scrollBias * (b - 1.5) * 4;
-        const freq = 0.014 + b * 0.0035;
-        const bandPhase = phase * (1 + b * 0.18) + b * 1.7;
-
-        ctx.beginPath();
-        for (let x = 0; x <= width + 18; x += 18) {
-          const y =
-            yBase +
-            Math.sin(x * freq + bandPhase) * ampBase +
-            Math.cos(x * freq * 0.65 - bandPhase * 0.72) * (ampBase * 0.55);
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-
-        ctx.strokeStyle = isDark
-          ? `rgba(154, 218, 242, ${0.075 + (b % 2) * 0.03 + energy * 0.025})`
-          : `rgba(255, 255, 255, ${0.34 + (b % 2) * 0.14 + energy * 0.06})`;
-        ctx.lineWidth = b % 2 === 0 ? 1.8 : 1.25;
-        ctx.stroke();
-
-        // Secondary delicate aqua caustic ribbon
-        ctx.beginPath();
-        for (let x = 0; x <= width + 20; x += 20) {
-          const y =
-            yBase +
-            6 +
-            Math.sin(x * freq * 1.15 - bandPhase * 0.85) * (ampBase * 0.7);
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = isDark
-          ? `rgba(102, 184, 224, ${0.06 + energy * 0.02})`
-          : `rgba(92, 186, 226, ${0.14 + energy * 0.04})`;
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
-
-      // 3. Expanding concentric interactive ripples (pointer / touch)
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        rp.r += dt * (58 + energy * 24);
-        rp.alpha *= Math.pow(0.24, dt);
-
-        if (rp.r >= rp.maxR || rp.alpha < 0.012) {
-          ripples.splice(i, 1);
-          continue;
-        }
-
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.strokeStyle = isDark
-          ? `rgba(176, 228, 248, ${rp.alpha})`
-          : `rgba(255, 255, 255, ${rp.alpha * 1.25})`;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-
-        if (rp.r > 14) {
-          ctx.beginPath();
-          ctx.arc(rp.x, rp.y, rp.r * 0.64, 0, Math.PI * 2);
-          ctx.strokeStyle = isDark
-            ? `rgba(116, 198, 234, ${rp.alpha * 0.65})`
-            : `rgba(102, 194, 232, ${rp.alpha * 0.72})`;
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
-        }
-      }
-
-      if (!reduced && !document.hidden) {
-        rafId = requestAnimationFrame(drawFrame);
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.hidden) {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else if (!motionMq?.matches && !rafId) {
-        prevNow = performance.now();
-        rafId = requestAnimationFrame(drawFrame);
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    rafId = requestAnimationFrame(drawFrame);
+    host.addEventListener('click', handleClick, { passive: true });
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      causticsEngine.unregister(target);
+      targetRef.current = null;
       ro.disconnect();
+      io?.disconnect();
       host.removeEventListener('pointermove', handlePointerMove);
       host.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('scroll', handleScroll);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      host.removeEventListener('click', handleClick);
     };
-  }, [isDark, hostRef]);
+  }, [cardIndex, hostRef]);
 
   return <canvas ref={canvasRef} className="summer-water-canvas" aria-hidden="true" />;
 };
@@ -444,7 +336,9 @@ export const SeasonCard: React.FC<SeasonCardProps> = ({
       {(season === 'spring' || season === 'summer') && (
         <div className="season-card__surface-fx" aria-hidden="true">
           {season === 'spring' && <SpringDappledShade isDark={isDark} />}
-          {season === 'summer' && <SummerWaterSurface isDark={isDark} hostRef={cardRef} />}
+          {season === 'summer' && (
+            <SummerCausticsSurface isDark={isDark} cardIndex={cardIndex} hostRef={cardRef} />
+          )}
         </div>
       )}
 

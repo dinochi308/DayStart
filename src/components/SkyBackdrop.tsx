@@ -1,5 +1,6 @@
 import React from 'react';
 import { DarkPalette, SeasonKey, WeatherFxPreview } from '../types';
+import { SEASON_BG_URLS } from '../config/seasonBackgrounds';
 import { WeatherEffects } from './WeatherEffects';
 
 interface SkyBackdropProps {
@@ -12,13 +13,6 @@ interface SkyBackdropProps {
   weatherEffectsEnabled: boolean;
   weatherFxPreview: WeatherFxPreview;
 }
-
-const SEASON_BG_URL: Record<SeasonKey, string> = {
-  spring: './seasons/spring.jpg',
-  summer: './seasons/summer.jpg',
-  autumn: './seasons/autumn.jpg',
-  winter: './seasons/winter.jpg',
-};
 
 // Subtle theme-harmonizing tint veil (NEVER obscures or blurs the watercolor background artwork!)
 const LIGHT_PALETTE_VEIL: Record<DarkPalette, string> = {
@@ -49,7 +43,7 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
   weatherFxPreview,
 }) => {
   const isDark = resolvedTone === 'dark';
-  const bgUrl = SEASON_BG_URL[activeSeason] || SEASON_BG_URL.winter;
+  const bgUrl = SEASON_BG_URLS[activeSeason] || SEASON_BG_URLS.winter;
   const scrimColor = isDark
     ? DARK_PALETTE_SCRIM[palette] || DARK_PALETTE_SCRIM.obsidian
     : LIGHT_PALETTE_VEIL[palette] || LIGHT_PALETTE_VEIL['warm-slate'];

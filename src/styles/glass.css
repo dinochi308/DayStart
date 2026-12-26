@@ -716,12 +716,29 @@ select:focus-visible {
   50% { transform: translate3d(10px, 5px, 0) rotate(1.1deg); }
 }
 
-/* SUMMER Card Surface: Interactive Water-Ripple & Caustics Canvas */
+/* SUMMER Card Surface: Pure-Transparent Sunlight Caustics Web & Interactive Ripples */
 .summer-water-canvas {
   width: 100%;
   height: 100%;
   display: block;
+  background: transparent;
   pointer-events: none;
+  mix-blend-mode: overlay;
+  opacity: 0.42;
+}
+
+[data-tone="dark"] .summer-water-canvas {
+  mix-blend-mode: screen;
+  opacity: 0.36;
+}
+
+/* Subtle contrast safeguard so Summer caustic highlights never wash out card text */
+[data-season="summer"] .season-card__content {
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.32);
+}
+
+[data-tone="dark"][data-season="summer"] .season-card__content {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.48);
 }
 
 /* AUTUMN Card Ornament: Corner Piled Maple / Ginkgo / Dry Leaves (Mirrored on Even Cards) */
