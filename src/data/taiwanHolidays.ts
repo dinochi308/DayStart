@@ -30,10 +30,10 @@ const BUILTIN_HOLIDAYS: Record<string, Omit<HolidayInfo, 'date'>> = {
   '2025-10-24': { name: '光復節補假', isRedDay: true, category: 'national' },
   '2025-10-25': { name: '臺灣光復暨金門古寧頭大捷紀念日', isRedDay: true, category: 'national' },
   '2025-12-21': { name: '冬至', isRedDay: false, category: 'solar-term', note: '天冷記得吃碗暖呼呼的湯圓' },
-  '2025-12-25': { name: '行憲紀念日 · 聖誕節', isRedDay: true, category: 'national', note: '國定假日紅休，祝你聖誕快樂！' },
+  '2025-12-25': { name: '行憲紀念日 · 聖誕節', isRedDay: true, category: 'national', note: '國定假日放假一天，祝你聖誕快樂！' },
 
   // ===== 2026 =====
-  '2026-01-01': { name: '中華民國開國紀念日（元旦）', isRedDay: true, category: 'national', note: '新年第一天，紅休好好放鬆' },
+  '2026-01-01': { name: '中華民國開國紀念日（元旦）', isRedDay: true, category: 'national', note: '新年第一天，好好放鬆迎接新氣象' },
   '2026-02-15': { name: '小年夜', isRedDay: true, category: 'national', note: '農曆春節連假開跑' },
   '2026-02-16': { name: '農曆除夕', isRedDay: true, category: 'national', note: '闔家圍爐吃年夜飯' },
   '2026-02-17': { name: '農曆春節初一', isRedDay: true, category: 'national', note: '新年快樂！馬年行大運' },
@@ -52,13 +52,13 @@ const BUILTIN_HOLIDAYS: Record<string, Omit<HolidayInfo, 'date'>> = {
   '2026-08-19': { name: '七夕情人節', isRedDay: false, category: 'festival', note: '農曆七月初七，別忘了心意' },
   '2026-08-27': { name: '中元節', isRedDay: false, category: 'festival' },
   '2026-09-25': { name: '中秋節', isRedDay: true, category: 'national', note: '月圓人團圓，烤肉賞月去' },
-  '2026-09-28': { name: '教師節（孔子誕辰紀念日）', isRedDay: true, category: 'national', note: '國定假日紅休，週一不用上班！' },
+  '2026-09-28': { name: '教師節（孔子誕辰紀念日）', isRedDay: true, category: 'national', note: '國定假日放假一天，週一不用上班！' },
   '2026-10-09': { name: '國慶日補假', isRedDay: true, category: 'national' },
   '2026-10-10': { name: '國慶日', isRedDay: true, category: 'national' },
   '2026-10-25': { name: '臺灣光復暨金門古寧頭大捷紀念日', isRedDay: true, category: 'national' },
-  '2026-10-26': { name: '光復節補假', isRedDay: true, category: 'national', note: '週一補假紅休' },
+  '2026-10-26': { name: '光復節補假', isRedDay: true, category: 'national', note: '週一補假不用上班' },
   '2026-12-22': { name: '冬至', isRedDay: false, category: 'solar-term', note: '黑夜最長的一天，來碗熱湯圓暖暖身' },
-  '2026-12-25': { name: '行憲紀念日 · 聖誕節', isRedDay: true, category: 'national', note: '國定假日紅休，享受溫馨聖誕節' },
+  '2026-12-25': { name: '行憲紀念日 · 聖誕節', isRedDay: true, category: 'national', note: '國定假日放假一天，享受溫馨聖誕節' },
 
   // ===== 2027 =====
   '2027-01-01': { name: '中華民國開國紀念日（元旦）', isRedDay: true, category: 'national', note: '2027 新年快樂！連假第一天' },
@@ -233,11 +233,11 @@ export function getHolidayInfo(dateKey: string): HolidayInfo | null {
     };
   }
 
-  // 5. Regular weekend red-day
+  // 5. Regular weekend holiday
   if (isWeekend) {
     return {
       date: dateKey,
-      name: dayOfWeek === 6 ? '週六紅休' : '週日紅休',
+      name: dayOfWeek === 6 ? '週六' : '週日',
       isRedDay: true,
       category: 'weekend',
     };

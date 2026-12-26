@@ -62,20 +62,20 @@ export function resolveDayWorkStatus(
     };
   }
 
-  // 2. Standard "見紅休" mode (weekends + national holidays off, makeup days on)
+  // 2. Standard holiday-off mode (weekends + national holidays off, makeup days on)
   if (workMode === 'red-day-off') {
     if (redDay) {
-      const hName = holiday?.name || '紅休';
+      const hName = holiday?.name || '假日';
       return {
         date: dateKey,
         isOffWork: true,
         isRedDay: true,
         isFreeAllDay: dayEvents.length === 0,
-        reasonTitle: holiday?.category === 'national' ? `國定假日 · ${hName}` : `${hName}不用上班`,
+        reasonTitle: holiday?.category === 'national' ? `${hName} · 放假` : `${hName}放假`,
         reasonDetail:
           dayEvents.length === 0
-            ? '今天見紅休不用上班，行事曆也空空的，完全屬於你自己。'
-            : `今天紅休不用上班，行事曆上有 ${dayEvents.length} 個安排。`,
+            ? `今天是${hName}不用上班，行事曆也空空的，完全屬於你自己。`
+            : `今天是${hName}不用上班，行事曆上有 ${dayEvents.length} 個安排。`,
         holiday,
         events: dayEvents,
       };
@@ -115,7 +115,7 @@ export function resolveDayWorkStatus(
     isOffWork: redDay,
     isRedDay: redDay,
     isFreeAllDay: redDay && dayEvents.length === 0,
-    reasonTitle: redDay ? `紅字日（${holiday?.name || '週末'} · 未排班）` : '尚未排定班別',
+    reasonTitle: redDay ? `${holiday?.name || '週末'}（未排班）` : '尚未排定班別',
     reasonDetail: '可在「班表」頁面點選日期快速設定今日班別。',
     holiday,
     events: dayEvents,

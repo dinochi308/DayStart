@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   BellRing,
   CalendarHeart,
@@ -10,19 +10,15 @@ import {
   RefreshCw,
   Shirt,
   Sparkles,
+  Sun,
   Umbrella,
   Wind,
 } from 'lucide-react';
-import { AggregatedWeather, CapybaraMood, EffectPreview, MorningBriefing } from '../types';
+import { AggregatedWeather, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
-import {
-  CapyAction,
-  CapybaraMascot,
-  getCapybaraMoodMeta,
-  resolveCapybaraMood,
-} from './CapybaraMascot';
+import { CapybaraMascot } from './CapybaraMascot';
 
 interface TodayViewProps {
   weather: AggregatedWeather | null;
@@ -30,7 +26,6 @@ interface TodayViewProps {
   loading: boolean;
   targetNotifyTime: string;
   mascotName: string;
-  effectPreview: EffectPreview;
   onRefresh: () => void;
   onPreviewBanner: () => void;
   onOpenSources: () => void;
@@ -39,107 +34,27 @@ interface TodayViewProps {
 
 const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
-const PLAY_MOODS: CapybaraMood[] = [
-  'sunny',
-  'holiday-outing',
-  'cold',
-  'cozy-home',
-  'hot',
-  'eating',
-  'sleepy',
-];
-
 export const TodayView: React.FC<TodayViewProps> = ({
   weather,
   briefing,
   loading,
   targetNotifyTime,
   mascotName,
-  effectPreview,
   onRefresh,
   onPreviewBanner,
   onOpenSources,
   onGoSchedule,
 }) => {
-  const [petCount, setPetCount] = useState(0);
-  const [feedCount, setFeedCount] = useState(0);
-  const [petBubble, setPetBubble] = useState<string | null>(null);
-  const [capyAction, setCapyAction] = useState<CapyAction>('idle');
-  const [actionNonce, setActionNonce] = useState(0);
   const mName = mascotName.trim() || '巴拉';
 
   if (!weather || !briefing) {
     return (
       <div className="glass-panel glass-card" style={{ padding: 36, alignItems: 'center', textAlign: 'center' }}>
-        <CapybaraMascot mood="thermo" size={128} />
+        <CapybaraMascot mood="thermo" size={112} />
         <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在拿溫度計幫你比對多方氣象與今日行事曆…</p>
       </div>
     );
   }
-
-  const baseMood = resolveCapybaraMood(weather, briefing);
-  const capyMood: CapybaraMood =
-    effectPreview === 'heavy-storm'
-      ? 'storm'
-      : effectPreview === 'light-rain'
-        ? 'rainy'
-        : effectPreview === 'winter'
-          ? 'cold'
-          : effectPreview === 'autumn'
-            ? 'autumn'
-            : effectPreview === 'summer'
-              ? 'summer-float'
-              : effectPreview === 'spring'
-                ? 'rainbow'
-                : baseMood;
-  const moodMeta = getCapybaraMoodMeta(capyMood, mName);
-  void PLAY_MOODS;
-
-  const handlePetCapy = () => {
-    const line = moodMeta.petLines[petCount % moodMeta.petLines.length];
-    setPetCount((n) => n + 1);
-    setCapyAction('happy');
-    setActionNonce((n) => n + 1);
-    setPetBubble(line);
-  };
-
-  const handleRollBelly = () => {
-    setCapyAction('roll');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`翻肚肚打滾撒嬌～摸摸圓圓肚皮最開心了 ✨💛`);
-  };
-
-  const handleOnsen = () => {
-    setCapyAction('onsen');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`呼～泡進熱呼呼的木桶溫泉，整隻都融化了 ♨️🍊`);
-  };
-
-  const handleFeedOrange = () => {
-    const line = moodMeta.feedLines[feedCount % moodMeta.feedLines.length];
-    setFeedCount((n) => n + 1);
-    setCapyAction('eating');
-    setActionNonce((n) => n + 1);
-    setPetBubble(line);
-  };
-
-  const handleStretchYawn = () => {
-    setCapyAction('yawning');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`啊～～張大嘴巴伸個大懶腰，全身都鬆開了 🍊✨`);
-  };
-
-  const handleCheckPhone = () => {
-    setCapyAction('phone');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`靠在抱枕上幫你滑一下今天的天氣跟行事曆～ 📱✨`);
-  };
-
-  const handleBlanket = () => {
-    setCapyAction('blanket');
-    setActionNonce((n) => n + 1);
-    setPetBubble(`整隻裹進奶油毛毯裡最暖呼呼了，好不想出來 🧣💛`);
-  };
 
   const now = new Date();
   const dateLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日 ${WEEKDAYS_ZH[now.getDay()]}`;
@@ -228,64 +143,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      {/* ===== Capybara Soul Companion & Humanized Morning Whisper ===== */}
-      <section className="glass-panel whisper-panel" aria-label="水豚小精靈晨間問候">
+      {/* ===== Clean Minimalist Humanized Morning Whisper ===== */}
+      <section className="glass-panel whisper-panel" aria-label="今日晨間問候">
         <div className="whisper-header">
           <div className="whisper-greeting">
-            <span>{briefing.greeting}，{mName}來報到囉 🍊</span>
+            <Sun size={18} style={{ color: 'var(--accent-amber)' }} />
+            <span>{briefing.greeting}，這是 {mName} 整理的今日提醒</span>
           </div>
           <span className="whisper-time-hint tabular">每日 {targetNotifyTime} 上方通知</span>
         </div>
 
-        <div className="capy-whisper-layout">
-          <div className="capy-stage">
-            <div className="capy-podium">
-              <CapybaraMascot
-                mood={capyMood}
-                size={142}
-                interactive
-                autonomous
-                action={capyAction}
-                actionNonce={actionNonce}
-                onPet={handlePetCapy}
-              />
-            </div>
-            <div className="capy-actions-row">
-              <button type="button" className="capy-mini-btn" onClick={handleRollBelly}>
-                翻肚打滾 ✨
-              </button>
-              <button type="button" className="capy-mini-btn" onClick={handleOnsen}>
-                泡溫泉 ♨️
-              </button>
-              <button type="button" className="capy-mini-btn" onClick={handleFeedOrange}>
-                餵菜菜 🥬
-              </button>
-              <button type="button" className="capy-mini-btn" onClick={handleStretchYawn}>
-                伸懶腰
-              </button>
-              <button type="button" className="capy-mini-btn" onClick={handleCheckPhone}>
-                滑手機 📱
-              </button>
-              <button type="button" className="capy-mini-btn" onClick={handleBlanket}>
-                裹毛毯 🧣
-              </button>
-            </div>
-          </div>
-
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div>
-              <span className="capy-mood-pill">{moodMeta.badge}</span>
-            </div>
-
-            {petBubble && (
-              <div className="capy-pet-bubble" role="status">
-                「{petBubble}」
-              </div>
-            )}
-
-            <p className="whisper-text">{briefing.humanSummary}</p>
-          </div>
-        </div>
+        <p className="whisper-text">{briefing.humanSummary}</p>
 
         <div className="whisper-footer">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -343,9 +211,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </article>
 
-        {/* Right Column: Umbrella + Free-Day Outing / Schedule */}
+        {/* Right Column: Umbrella + Free-Day Outing */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Umbrella Verdict */}
           <article className="glass-panel glass-card">
             <div className="card-kicker">
               <span className="card-kicker__left">
@@ -360,7 +227,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <p className="card-body">{briefing.umbrella.detail}</p>
           </article>
 
-          {/* Outing vs Stay Home (highlighted when off-duty & free; still insightful otherwise) */}
           <article className="glass-panel glass-card">
             <div className="card-kicker">
               <span className="card-kicker__left">
@@ -397,7 +263,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <div className="subtle-note">
                 {briefing.dayStatus.isOffWork
                   ? `你今天行事曆已有 ${briefing.dayStatus.events.length} 個安排，祝行程愉快。`
-                  : '今天是工作日，這項指數會在你紅休或排休且無事時主動跳出建議。'}
+                  : '今天是工作日，這項指數會在你放假或排休且無事時主動跳出建議。'}
               </div>
             )}
           </article>
@@ -440,7 +306,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div style={{ fontSize: 16.5, fontWeight: 600 }}>
               {briefing.tomorrowHolidayHighlight
-                ? briefing.tomorrowHoliday?.name || '明日紅休預告'
+                ? briefing.tomorrowHoliday?.name || '明日放假預告'
                 : '明天是一般日子，沒有特別節日'}
             </div>
             <p className="card-body">
@@ -483,7 +349,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   className={`status-chip ${h.isRedDay ? 'status-chip--red' : 'status-chip--amber'}`}
                 >
                   {h.date.slice(5).replace('-', '/')} {h.name}
-                  {h.isRedDay ? '（紅休）' : ''}
+                  {h.isRedDay ? '（放假）' : ''}
                 </span>
               ))}
             </div>

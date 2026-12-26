@@ -261,22 +261,22 @@ export function buildMorningBriefing(
   const { morning, noon, evening } = getTimeSegmentTemps(weather);
   const skyDesc = weatherCodeToZh(weather.today.weatherCode).label;
 
-  // Red-day banner text
+  // Day-off banner text using the actual holiday/day name (no generic "紅休")
   let redDayBannerText: string | null = null;
   if (dayStatus.isOffWork && dayStatus.isRedDay) {
-    const hName = dayStatus.holiday?.name || '紅休';
-    redDayBannerText = `今天是${hName}，紅休不用上班！`;
+    const hName = dayStatus.holiday?.name || '假日';
+    redDayBannerText = `今天是${hName}，不用上班！`;
   } else if (dayStatus.isOffWork) {
     redDayBannerText = `今天${dayStatus.reasonTitle}，不用上班！`;
   }
 
-  // Tomorrow holiday highlight (national holidays, cultural festivals, OR weekday->red-day transition)
+  // Tomorrow holiday highlight using the exact festival / holiday / weekend name
   let tomorrowHolidayHighlight: string | null = null;
   if (tomorrowHoliday && tomorrowHoliday.category !== 'weekend') {
     if (tomorrowHoliday.isMakeupWorkday) {
       tomorrowHolidayHighlight = `小提醒：明天是補行上班日，今晚記得早點休息、鬧鐘別忘了調回來喔。`;
     } else if (tomorrowHoliday.isRedDay) {
-      tomorrowHolidayHighlight = `明天是「${tomorrowHoliday.name}」（紅休不用上班）${
+      tomorrowHolidayHighlight = `明天是「${tomorrowHoliday.name}」，不用上班${
         tomorrowHoliday.note ? `，${tomorrowHoliday.note}！` : '，今晚可以好好放鬆！'
       }`;
     } else {
@@ -285,25 +285,26 @@ export function buildMorningBriefing(
       }`;
     }
   } else if (tomorrowIsRedDay && !dayStatus.isRedDay) {
-    tomorrowHolidayHighlight = `撐過今天，明天就是${tomorrowHoliday?.name || '週末紅休'}不用上班囉！`;
+    tomorrowHolidayHighlight = `撐過今天，明天就是${tomorrowHoliday?.name || '週末'}不用上班囉！`;
   } else if (tomorrowIsRedDay && dayStatus.isRedDay) {
-    tomorrowHolidayHighlight = `明天一樣是${tomorrowHoliday?.name || '紅休'}不用上班，今晚可以繼續慢慢享受假期！`;
+    tomorrowHolidayHighlight = `明天一樣是${tomorrowHoliday?.name || '週末'}不用上班，今晚可以繼續慢慢享受假期！`;
   }
 
   // Compose natural, caring, humanized morning paragraph
   const parts: string[] = [];
 
-  // 1. Work/Rest opener
+  // 1. Work/Rest opener using exact holiday/day name
+  const todayHolidayLabel = dayStatus.holiday?.name || '假日';
   if (dayStatus.isOffWork && dayStatus.isFreeAllDay) {
     parts.push(
       dayStatus.isRedDay
-        ? `今天是${dayStatus.holiday?.name || '紅休'}不用上班，而且行事曆一整天都空空的，可以像${mName}一樣慢慢賴床、照自己的步調過喔 🍊`
+        ? `今天是${todayHolidayLabel}不用上班，而且行事曆一整天都空空的，可以像${mName}一樣慢慢賴床、照自己的步調過喔 🍊`
         : `今天${dayStatus.shift?.customLabel || '休假'}不用上班，行事曆也沒有特別安排，好好享受這份悠閒吧 🍊`
     );
   } else if (dayStatus.isOffWork && dayStatus.events.length > 0) {
     const firstEv = dayStatus.events[0];
     parts.push(
-      `今天${dayStatus.isRedDay ? '紅休' : '休假'}不用上班，${mName}看到行事曆上有「${firstEv.title}」${
+      `今天是${dayStatus.isRedDay ? todayHolidayLabel : '休假日'}不用上班，${mName}看到行事曆上有「${firstEv.title}」${
         firstEv.startTime ? `（${firstEv.startTime}）` : ''
       }${dayStatus.events.length > 1 ? `等 ${dayStatus.events.length} 個行程` : ''}。`
     );
@@ -346,7 +347,7 @@ export function buildMorningBriefing(
   }
 
   const shortTitle = dayStatus.isOffWork
-    ? `${greeting} · ${dayStatus.isRedDay ? '今日紅休' : '今日休假'} ${Math.round(weather.current.temp)}°`
+    ? `${greeting} · ${dayStatus.isRedDay ? todayHolidayLabel : '今日休假'} ${Math.round(weather.current.temp)}°`
     : `${greeting} · ${weather.location.name} ${Math.round(weather.current.temp)}° ${skyDesc}`;
 
   return {
@@ -375,7 +376,8 @@ export function briefingToTopBanner(
   const mName = mascotName.trim() || '巴拉';
   const tags: string[] = [];
   if (briefing.dayStatus.isOffWork) {
-    tags.push(briefing.dayStatus.isRedDay ? '紅休不用上班' : '今日休假');
+    const dayName = briefing.dayStatus.holiday?.name || '今日休假';
+    tags.push(briefing.dayStatus.isRedDay ? `${dayName}放假` : '今日休假');
   } else if (briefing.dayStatus.shift) {
     tags.push(briefing.dayStatus.reasonTitle);
   }
@@ -420,12 +422,15 @@ export function briefingToTopBanner(
   } else if (weather.today.maxTemp >= 31) {
     accent = 'sun';
     mood = 'hot';
+  } else if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
+    accent = 'holiday';
+    mood = 'party';
   } else if (briefing.dayStatus.isOffWork && briefing.outing.verdict === 'go-out') {
     accent = 'holiday';
     mood = 'holiday-outing';
-  } else if (briefing.dayStatus.isRedDay || briefing.tomorrowHoliday?.isRedDay) {
+  } else if (briefing.dayStatus.isRedDay) {
     accent = 'holiday';
-    mood = 'rainbow';
+    mood = 'bed-holiday';
   } else if (weather.today.weatherCode <= 1) {
     accent = 'sun';
     mood = 'rainbow';

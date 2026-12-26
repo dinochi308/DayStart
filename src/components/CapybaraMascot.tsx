@@ -34,11 +34,11 @@ type PoseKey =
   | 'blanket'
   | 'yawn'
   | 'walk-stand'
-  | 'walk-step'
   | 'leaf-rain'
   | 'melt'
   | 'windy'
   | 'cocoa'
+  | 'puffer'
   | 'sunbathe'
   | 'roll'
   | 'thermo'
@@ -46,11 +46,16 @@ type PoseKey =
   | 'mask'
   | 'storm-box'
   | 'rainbow'
-  | 'autumn';
+  | 'autumn'
+  | 'bed-holiday'
+  | 'commute'
+  | 'cafe'
+  | 'party'
+  | 'notify-bell';
 
 type MeshAnimMode = PoseKey | 'walk' | 'grabbed';
 
-// Complete library of 21 100%-original user-uploaded Capybara illustrations
+// Complete library of 100%-original user-uploaded Capybara illustrations
 const POSES: Record<PoseKey, { src: string; alt: string }> = {
   chill: { src: './capy/capy-chill.png', alt: '頂著橘子發呆的卡比巴拉' },
   sleep: { src: './capy/capy-sleep.png', alt: '趴著睡覺的卡比巴拉' },
@@ -59,12 +64,12 @@ const POSES: Record<PoseKey, { src: string; alt: string }> = {
   eat: { src: './capy/capy-eat.png', alt: '正在嚼嚼吃菜葉的卡比巴拉' },
   blanket: { src: './capy/capy-blanket.png', alt: '裹著奶油毛毯的卡比巴拉' },
   yawn: { src: './capy/capy-yawn.png', alt: '伸大懶腰打哈欠的卡比巴拉' },
-  'walk-stand': { src: './capy/capy-walk-stand.png', alt: '四腳站立走路的卡比巴拉' },
-  'walk-step': { src: './capy/capy-walk.png', alt: '四腳邁步走路的卡比巴拉' },
+  'walk-stand': { src: './capy/capy-walk-stand.png', alt: '四腳漫步走路的卡比巴拉' },
   'leaf-rain': { src: './capy/capy-leaf-rain.png', alt: '撐著荷葉雨傘的卡比巴拉' },
   melt: { src: './capy/capy-melt.png', alt: '熱到融化吹小電扇的卡比巴拉' },
   windy: { src: './capy/capy-windy.png', alt: '強風中護著頭上橘子的卡比巴拉' },
   cocoa: { src: './capy/capy-cocoa.png', alt: '圍著紅條紋圍巾喝熱可可的卡比巴拉' },
+  puffer: { src: './capy/capy-puffer.png', alt: '穿著奶油羽絨外套保暖的卡比巴拉' },
   sunbathe: { src: './capy/capy-sunbathe.png', alt: '戴墨鏡在野餐墊曬太陽的卡比巴拉' },
   roll: { src: './capy/capy-roll.png', alt: '翻肚打滾撒嬌的卡比巴拉' },
   thermo: { src: './capy/capy-thermo.png', alt: '拿著溫度計量溫差的卡比巴拉' },
@@ -73,6 +78,11 @@ const POSES: Record<PoseKey, { src: string; alt: string }> = {
   'storm-box': { src: './capy/capy-storm-box.png', alt: '雷雨天躲在紙箱裡的卡比巴拉' },
   rainbow: { src: './capy/capy-rainbow.png', alt: '在彩虹下賞花的卡比巴拉' },
   autumn: { src: './capy/capy-autumn.png', alt: '戴毛帽吃烤地瓜的卡比巴拉' },
+  'bed-holiday': { src: './capy/capy-bed-holiday.png', alt: '放假日在被窩賴床的卡比巴拉' },
+  commute: { src: './capy/capy-commute.png', alt: '背著小背包準備出門的卡比巴拉' },
+  cafe: { src: './capy/capy-cafe.png', alt: '在咖啡廳喝熱咖啡配鬆餅的卡比巴拉' },
+  party: { src: './capy/capy-party.png', alt: '戴派對帽拿仙女棒慶祝節日的卡比巴拉' },
+  'notify-bell': { src: './capy/capy-notify-bell.png', alt: '趴在上方通知條上搖鈴鐺的卡比巴拉' },
 };
 
 function moodToPoseKey(mood: CapybaraMood): PoseKey {
@@ -89,6 +99,8 @@ function moodToPoseKey(mood: CapybaraMood): PoseKey {
       return 'mask';
     case 'cold':
       return 'cocoa';
+    case 'puffer':
+      return 'puffer';
     case 'autumn':
       return 'autumn';
     case 'hot':
@@ -99,6 +111,16 @@ function moodToPoseKey(mood: CapybaraMood): PoseKey {
       return 'onsen';
     case 'holiday-outing':
       return 'sunbathe';
+    case 'bed-holiday':
+      return 'bed-holiday';
+    case 'commute':
+      return 'commute';
+    case 'cafe':
+      return 'cafe';
+    case 'party':
+      return 'party';
+    case 'notify-bell':
+      return 'notify-bell';
     case 'blanket':
       return 'blanket';
     case 'phone':
@@ -773,48 +795,100 @@ function deformOriginalPose(
       break;
     }
 
+    case 'puffer':
+    case 'commute': {
+      // Standing cozy puffer jacket / commute backpack gentle sway + breathing
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.8), 1.8));
+      const [hdu, hdv] = addPivotRot(u, v, 0.5, 0.82, Math.sin(t * 1.9) * 0.055, upper);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.5) * 0.012 * upper;
+      break;
+    }
+
+    case 'bed-holiday': {
+      // Cozy deep sleep-in breathing under blanket
+      const aboveBed = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.7));
+      dv -= Math.sin(t * 1.8) * 0.018 * aboveBed;
+      break;
+    }
+
+    case 'cafe': {
+      // Table stays stationary while Capybara gently nods & sips hot coffee!
+      const notTable = 1 - gauss(u, v, 0.68, 0.72, 0.28, 0.18);
+      const capyW = gauss(u, v, 0.44, 0.46, 0.3, 0.34) * notTable;
+      const [hdu, hdv] = addPivotRot(u, v, 0.42, 0.66, Math.sin(t * 1.9) * 0.055, capyW);
+      du += hdu;
+      dv += hdv + Math.sin(t * 2.4) * 0.012 * capyW;
+      break;
+    }
+
+    case 'party': {
+      // Celebrating holiday with sparkler waving gently!
+      const upper = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.12) / 0.78), 1.7));
+      const [hdu, hdv] = addPivotRot(u, v, 0.54, 0.72, Math.sin(t * 2.4) * 0.055, upper);
+      du += hdu;
+      dv += hdv - Math.abs(Math.sin(t * 2.4)) * 0.012 * upper;
+      // Sparkler arm wave (0.28, 0.50)
+      const spW = gauss(u, v, 0.28, 0.46, 0.15, 0.22);
+      const [sdu, sdv] = addPivotRot(u, v, 0.36, 0.64, Math.sin(t * 5.2) * 0.2, spW);
+      du += sdu;
+      dv += sdv;
+      break;
+    }
+
+    case 'notify-bell': {
+      // Notification bar stays level while Capybara peeks & bell jingles!
+      const capyW = Math.max(0, Math.min(1, (0.66 - v) / 0.18));
+      dv += Math.sin(t * 2.4) * 0.015 * capyW;
+      const bellW = gauss(u, v, 0.77, 0.35, 0.12, 0.14);
+      const [bdu, bdv] = addPivotRot(u, v, 0.77, 0.29, Math.sin(t * 9.0) * 0.24, bellW);
+      du += bdu;
+      dv += bdv;
+      break;
+    }
+
     case 'walk':
-    case 'walk-stand':
-    case 'walk-step': {
-      // Smooth quadruped 4-legged stride harmonized with 2-frame capy-walk-stand <-> capy-walk-step!
-      const stride = t * 7.6;
+    case 'walk-stand': {
+      // Steady, calm, ZERO-scale-jumping 4-legged Capybara stroll on new capy-walk-stand.png!
+      const stride = t * 5.2;
       const phaseA = Math.sin(stride);
       const phaseB = Math.sin(stride + Math.PI);
       const liftA = Math.max(0, phaseA);
       const liftB = Math.max(0, phaseB);
 
-      const hop = Math.abs(Math.sin(stride)) * 0.028;
-      const bodyW = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.1) / 0.88), 2.8));
-      const [bdu, bdv] = addPivotRot(u, v, 0.5, 0.62, Math.sin(stride) * 0.04, bodyW);
+      // Gentle vertical step bob without shrinking/growing the character!
+      const hop = Math.abs(Math.sin(stride)) * 0.018;
+      const bodyW = Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.08) / 0.88), 3.0));
+      const [bdu, bdv] = addPivotRot(u, v, 0.5, 0.64, Math.sin(stride) * 0.028, bodyW);
       du += bdu;
       dv += bdv - hop * bodyW;
 
-      // 4 legs stepping rhythmically
-      const blW = gauss(u, v, 0.22, 0.85, 0.1, 0.12);
-      const [bldu, bldv] = addPivotRot(u, v, 0.22, 0.72, -phaseA * 0.34, blW);
-      du += bldu + phaseA * 0.022 * blW;
-      dv += bldv - liftA * 0.032 * blW;
+      // 4 legs stepping cleanly in diagonal quadruped rhythm
+      const blW = gauss(u, v, 0.24, 0.85, 0.09, 0.12);
+      const [bldu, bldv] = addPivotRot(u, v, 0.24, 0.72, -phaseA * 0.34, blW);
+      du += bldu + phaseA * 0.02 * blW;
+      dv += bldv - liftA * 0.03 * blW;
 
-      const brW = gauss(u, v, 0.38, 0.84, 0.09, 0.11);
-      const [brdu, brdv] = addPivotRot(u, v, 0.36, 0.74, -phaseB * 0.32, brW);
-      du += brdu + phaseB * 0.02 * brW;
-      dv += brdv - liftB * 0.03 * brW;
+      const brW = gauss(u, v, 0.4, 0.84, 0.085, 0.11);
+      const [brdu, brdv] = addPivotRot(u, v, 0.38, 0.74, -phaseB * 0.32, brW);
+      du += brdu + phaseB * 0.018 * brW;
+      dv += brdv - liftB * 0.028 * brW;
 
-      const flW = gauss(u, v, 0.59, 0.86, 0.095, 0.12);
-      const [fldu, fldv] = addPivotRot(u, v, 0.56, 0.72, -phaseB * 0.34, flW);
-      du += fldu + phaseB * 0.022 * flW;
-      dv += fldv - liftB * 0.034 * flW;
+      const flW = gauss(u, v, 0.59, 0.86, 0.09, 0.12);
+      const [fldu, fldv] = addPivotRot(u, v, 0.57, 0.72, -phaseB * 0.34, flW);
+      du += fldu + phaseB * 0.02 * flW;
+      dv += fldv - liftB * 0.032 * flW;
 
-      const frW = gauss(u, v, 0.74, 0.82, 0.1, 0.12);
-      const [frdu, frdv] = addPivotRot(u, v, 0.69, 0.7, -phaseA * 0.36, frW);
-      du += frdu + phaseA * 0.024 * frW;
-      dv += frdv - liftA * 0.036 * frW;
+      const frW = gauss(u, v, 0.73, 0.84, 0.09, 0.12);
+      const [frdu, frdv] = addPivotRot(u, v, 0.7, 0.71, -phaseA * 0.36, frW);
+      du += frdu + phaseA * 0.022 * frW;
+      dv += frdv - liftA * 0.034 * frW;
 
-      // Tangerine follow-through wobble
-      const yuzuW = gauss(u, v, 0.68, 0.17, 0.13, 0.12);
-      const [ydu, ydv] = addPivotRot(u, v, 0.68, 0.25, Math.sin(stride - 0.55) * 0.18, yuzuW);
+      // Subtle tangerine follow-through wobble
+      const yuzuW = gauss(u, v, 0.68, 0.18, 0.12, 0.11);
+      const [ydu, ydv] = addPivotRot(u, v, 0.68, 0.25, Math.sin(stride - 0.5) * 0.14, yuzuW);
       du += ydu;
-      dv += ydv - Math.abs(Math.sin(stride - 0.4)) * 0.015 * yuzuW;
+      dv += ydv;
       break;
     }
 
@@ -980,14 +1054,12 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     const gridN = size >= 100 ? 12 : 8;
     const startMs = performance.now();
 
-    // Load both walking frames when walking so we get true 2-frame cartoon stride animation!
-    const loadPromise = isWalking
-      ? Promise.all([loadCachedImage(POSES['walk-stand'].src), loadCachedImage(POSES['walk-step'].src)])
-      : loadCachedImage(poseInfo.src).then((img) => [img, img]);
-
-    loadPromise
-      .then(([imgA, imgB]) => {
+    // Always load single crisp pose image (eliminates any frame-to-frame size jumping!)
+    loadCachedImage(poseInfo.src)
+      .then((activeImg) => {
         if (cancelled) return;
+        const iw = activeImg.naturalWidth;
+        const ih = activeImg.naturalHeight;
         const vx = new Float32Array((gridN + 1) * (gridN + 1));
         const vy = new Float32Array((gridN + 1) * (gridN + 1));
 
@@ -1001,11 +1073,6 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
           if (petImpulseRef.current < 0.004) petImpulseRef.current = 0;
 
           const petWave = petImpulseRef.current * Math.sin((1 - petImpulseRef.current) * Math.PI * 2.5 + 0.6);
-
-          // True 2-frame alternating sprite sheet for walking! (new stand frame <-> step frame)
-          const activeImg = isWalking ? (Math.floor(t * 4.2) % 2 === 0 ? imgA : imgB) : imgA;
-          const iw = activeImg.naturalWidth;
-          const ih = activeImg.naturalHeight;
 
           const pad = size * 0.035;
           const drawSize = size - pad * 2;

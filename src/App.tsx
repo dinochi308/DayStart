@@ -26,7 +26,6 @@ import { SettingsView } from './components/SettingsView';
 import { MultiSourceModal } from './components/MultiSourceModal';
 import { CityPickerModal } from './components/CityPickerModal';
 import { CapybaraPet } from './components/CapybaraPet';
-import { resolveCapybaraMood } from './components/CapybaraMascot';
 
 const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
@@ -282,7 +281,6 @@ export const App: React.FC = () => {
               loading={loadingWeather}
               targetNotifyTime={targetTimeToday}
               mascotName={settings.mascotName ?? '巴拉'}
-              effectPreview={settings.effectPreview ?? 'auto'}
               onRefresh={loadWeather}
               onPreviewBanner={handlePreviewLiveBanner}
               onOpenSources={() => setSourcesOpen(true)}
@@ -353,7 +351,11 @@ export const App: React.FC = () => {
       <CapybaraPet
         enabled={settings.desktopPetEnabled ?? true}
         mascotName={settings.mascotName ?? '巴拉'}
-        weatherMood={resolveCapybaraMood(weather, briefing)}
+        weather={weather}
+        isOffWork={todayStatus.isOffWork}
+        hasTomorrowFestival={Boolean(
+          briefing?.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend'
+        )}
       />
     </>
   );

@@ -4,6 +4,8 @@ import {
   BellRing,
   Check,
   CloudSun,
+  Eye,
+  EyeOff,
   KeyRound,
   MapPin,
   Palette,
@@ -37,19 +39,19 @@ interface SettingsViewProps {
 
 const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, 'id' | 'timestamp'> }> = [
   {
-    label: '紅休出門日',
+    label: '預覽：假日出門日',
     banner: {
-      title: '早安 · 今日紅休 23°',
+      title: '早安 · 週六 23°',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '今天是週末紅休不用上班，而且行事曆一整天都空空的！早上微涼 19°C、中午回暖到 24°C，不太會下雨，不用帶傘。穿件薄長袖搭輕外套剛剛好，巴拉都戴好草帽了，今天超適合出門曬曬太陽喔！另外提醒你，明天是元旦（紅休不用上班）。',
-      tags: ['紅休不用上班', '19°–24°C', '不用帶傘', '適合出門'],
+      body: '今天是週六不用上班，而且行事曆一整天都空空的！早上微涼 19°C、中午回暖到 24°C，不太會下雨，不用帶傘。穿件薄長袖搭輕外套剛剛好，天氣這麼舒服超適合出門曬曬太陽喔！另外提醒你，明天是元旦，不用上班。',
+      tags: ['週六放假', '19°–24°C', '不用帶傘', '適合出門'],
       accent: 'holiday',
       mood: 'holiday-outing',
       isPreview: true,
     },
   },
   {
-    label: '下雨宅家日',
+    label: '預覽：下雨宅家日',
     banner: {
       title: '早安 · 今日排休 18°',
       subtitle: '巴拉小精靈 · 剛剛',
@@ -61,14 +63,14 @@ const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, '
     },
   },
   {
-    label: '明日節日預告',
+    label: '預覽：明日節日預告',
     banner: {
       title: '早安 · 台北市 21° 多雲時晴',
       subtitle: '巴拉小精靈 · 剛剛',
-      body: '今天一般上班日，溫差有 7°C，建議洋蔥式輕保暖穿搭，午後降雨機率 50% 記得包包放把折疊傘。巴拉小提醒：明天是「端午節」（紅休不用上班），今晚忙完就能好好開啟連假模式，也別忘了吃顆粽子喔 🍊',
+      body: '今天一般上班日，溫差有 7°C，建議洋蔥式輕保暖穿搭，午後降雨機率 50% 記得包包放把折疊傘。巴拉小提醒：明天是「端午節」，放假不用上班，今晚忙完就能好好開啟連假模式，也別忘了吃顆粽子喔 🍊',
       tags: ['平日上班', '17°–24°C', '建議帶折疊傘', '明日：端午節'],
-      accent: 'sky',
-      mood: 'rainy',
+      accent: 'holiday',
+      mood: 'party',
       isPreview: true,
     },
   },
@@ -81,11 +83,17 @@ const CAPY_GALLERY: Array<{ mood: CapybaraMood; label: string }> = [
   { mood: 'storm', label: '雷雨躲紙箱' },
   { mood: 'windy', label: '強風護橘' },
   { mood: 'air-quality', label: '空污戴口罩' },
+  { mood: 'puffer', label: '奶油羽絨衣' },
   { mood: 'cold', label: '圍巾熱可可' },
   { mood: 'autumn', label: '毛帽烤地瓜' },
   { mood: 'hot', label: '融化吹電扇' },
   { mood: 'summer-float', label: '泳圈漂浮' },
   { mood: 'holiday-outing', label: '墨鏡曬太陽' },
+  { mood: 'bed-holiday', label: '放假賴床' },
+  { mood: 'commute', label: '背書包出門' },
+  { mood: 'cafe', label: '咖啡廳鬆餅' },
+  { mood: 'party', label: '節日仙女棒' },
+  { mood: 'notify-bell', label: '早安搖鈴鐺' },
   { mood: 'cozy-home', label: '木桶泡湯' },
   { mood: 'blanket', label: '裹奶油毯' },
   { mood: 'roll', label: '翻肚打滾' },
@@ -122,7 +130,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onTriggerDemoBanner,
 }) => {
   const [permission, setPermission] = useState<NotificationPermissionState>(() => getNotificationPermission());
-  const [cwaSaved, setCwaSaved] = useState(false);
+  const [showCwaKey, setShowCwaKey] = useState(false);
+  const [cwaStatus, setCwaStatus] = useState<{ kind: 'idle' | 'checking' | 'ok' | 'cleared' | 'warn'; text: string }>({
+    kind: 'idle',
+    text: '',
+  });
 
   const handleToggleSystemNotify = async () => {
     if (!settings.systemNotifyEnabled) {
@@ -135,6 +147,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       onChange((prev) => ({ ...prev, systemNotifyEnabled: false }));
     }
   };
+
+  const handleSaveCwaKey = async () => {
+    const key = settings.sources.cwaApiKey.trim();
+    if (!key) {
+      setCwaStatus({ kind: 'cleared', text: '已清除 CWA 授權碼，將由其他氣象模型自動重新分配權重。' });
+      return;
+    }
+    setCwaStatus({ kind: 'checking', text: '已儲存，正在測試中央氣象署連線…' });
+    try {
+      const testUrl = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=${encodeURIComponent(
+        key
+      )}&limit=1`;
+      const res = await fetch(testUrl, { signal: AbortSignal.timeout(5500) });
+      if (res.ok) {
+        setCwaStatus({ kind: 'ok', text: '✓ 已儲存並連線成功！中央氣象署資料已加入多方融合校準。' });
+      } else {
+        setCwaStatus({ kind: 'warn', text: `已儲存，但 CWA 回應 HTTP ${res.status}，請確認授權碼是否正確。` });
+      }
+    } catch {
+      setCwaStatus({ kind: 'ok', text: '✓ 已儲存授權碼（將於下次更新氣象時套用）。' });
+    }
+  };
+
+  const systemNotifyActive = settings.systemNotifyEnabled && permission === 'granted';
+  const systemNotifyDesc =
+    permission === 'granted'
+      ? systemNotifyActive
+        ? '已開啟系統上方橫幅推播通知'
+        : '已取得系統權限（開啟即可同步推播）'
+      : permission === 'denied'
+        ? '瀏覽器已封鎖系統通知，請至瀏覽器網站設定開啟（App 內上方通知仍正常運作）'
+        : permission === 'unsupported'
+          ? '目前環境不支援系統通知（App 內玻璃上方通知可正常使用）'
+          : '開啟後可同時跳出 Windows / macOS / 手機原生上方通知';
 
   return (
     <div className="settings-stack">
@@ -149,7 +195,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="settings-row__info">
               <span className="settings-row__label">啟用每日早安提醒</span>
               <span className="settings-row__desc">
-                以人性化語氣從上方跳出通知，彙整天氣溫差、穿搭、雨傘、紅休與明日節日。
+                以人性化語氣從上方跳出通知，彙整天氣溫差、穿搭、雨傘、放假與明日節日。
               </span>
             </div>
             <button
@@ -180,8 +226,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">紅休 / 休假日晚一點通知</span>
-              <span className="settings-row__desc">放假不用那麼早醒，可設定較晚的早安時間</span>
+              <span className="settings-row__label">放假 / 休假日晚一點通知</span>
+              <span className="settings-row__desc">不用上班的日子可設定較晚的早安時間，多睡一會兒</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {settings.useHolidayDelayTime && (
@@ -227,55 +273,56 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="settings-row">
             <div className="settings-row__info">
               <span className="settings-row__label">同步發送系統通知（手機 / 電腦橫幅）</span>
-              <span className="settings-row__desc">
-                {permission === 'granted'
-                  ? '已授權瀏覽器 / 裝置系統上方橫幅通知'
-                  : permission === 'denied'
-                    ? '瀏覽器已封鎖系統通知，請至瀏覽器網站設定開啟（App 內上方通知仍正常運作）'
-                    : permission === 'unsupported'
-                      ? '目前環境不支援系統通知（App 內玻璃上方通知可正常使用）'
-                      : '開啟後可同時跳出 Windows / macOS / 手機原生上方通知'}
-              </span>
+              <span className="settings-row__desc">{systemNotifyDesc}</span>
             </div>
             <button
               type="button"
               role="switch"
-              aria-checked={settings.systemNotifyEnabled && permission === 'granted'}
-              className={`apple-switch ${
-                settings.systemNotifyEnabled && permission === 'granted' ? 'apple-switch--on' : ''
-              }`}
+              aria-checked={systemNotifyActive}
+              className={`apple-switch ${systemNotifyActive ? 'apple-switch--on' : ''}`}
               onClick={handleToggleSystemNotify}
             >
               <span className="apple-switch__knob" />
             </button>
           </div>
 
-          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
-            <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <BellRing size={15} style={{ color: 'var(--accent-blue)' }} />
-              測試上方玻璃通知樣式
-            </span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="primary-btn" onClick={onTriggerLiveBanner}>
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <BellRing size={15} style={{ color: 'var(--accent-blue)' }} />
+                測試上方玻璃通知樣式
+              </span>
+            </div>
+
+            <div className="notify-demo-stack">
+              <button
+                type="button"
+                className="primary-btn"
+                style={{ width: '100%' }}
+                onClick={onTriggerLiveBanner}
+              >
                 <Sparkles size={14} />
                 跳出今日真實早安
               </button>
-              {DEMO_BANNERS.map((demo) => (
-                <button
-                  key={demo.label}
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() =>
-                    onTriggerDemoBanner({
-                      ...demo.banner,
-                      id: `demo-${Date.now()}`,
-                      timestamp: '剛剛',
-                    })
-                  }
-                >
-                  預覽：{demo.label}
-                </button>
-              ))}
+
+              <div className="notify-demo-grid">
+                {DEMO_BANNERS.map((demo) => (
+                  <button
+                    key={demo.label}
+                    type="button"
+                    className="option-chip-btn"
+                    onClick={() =>
+                      onTriggerDemoBanner({
+                        ...demo.banner,
+                        id: `demo-${Date.now()}`,
+                        timestamp: '剛剛',
+                      })
+                    }
+                  >
+                    {demo.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -292,7 +339,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="settings-row__info">
               <span className="settings-row__label">桌面漫步小精靈（可抓起來玩）</span>
               <span className="settings-row__desc">
-                讓卡比巴拉在畫面底部自由走來走去、吃菜打盹，按住還能把牠抓起來晃來晃去再放下！
+                卡比巴拉會依目前氣溫與天氣在畫面底部悠閒走動休息，按住可抓起晃動再放下。
               </span>
             </div>
             <button
@@ -324,42 +371,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={settings.mascotName ?? '巴拉'}
               onChange={(e) => onChange((prev) => ({ ...prev, mascotName: e.target.value }))}
             />
-          </div>
-
-          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
-            <div className="settings-row__info">
-              <span className="settings-row__label">卡比巴拉造型圖鑑（依即時天氣與休假自動換裝）</span>
-              <span className="settings-row__desc">每種天氣與放假狀態都會換上不同可愛配件，點點看可以互動喔 🍊</span>
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))',
-                gap: 8,
-                width: '100%',
-              }}
-            >
-              {CAPY_GALLERY.map((item) => (
-                <div
-                  key={item.mood}
-                  style={{
-                    padding: '10px 6px',
-                    borderRadius: 18,
-                    background: 'var(--glass-bg-subtle)',
-                    border: '1px solid var(--glass-border-subtle)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <CapybaraMascot mood={item.mood} size={74} interactive />
-                  <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="settings-row">
@@ -416,6 +427,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ))}
             </div>
           </div>
+
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label">卡比巴拉全造型圖鑑（依氣溫與天氣自動登場）</span>
+              <span className="settings-row__desc">點點任一隻卡比巴拉都能互動喔 🍊</span>
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
+                gap: 8,
+                width: '100%',
+              }}
+            >
+              {CAPY_GALLERY.map((item) => (
+                <div
+                  key={item.mood}
+                  style={{
+                    padding: '9px 6px',
+                    borderRadius: 18,
+                    background: 'var(--glass-bg-subtle)',
+                    border: '1px solid var(--glass-border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <CapybaraMascot mood={item.mood} size={68} interactive />
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -428,10 +475,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-panel settings-group">
           {(
             [
-              { key: 'ecmwf', label: 'ECMWF 歐洲中期天氣預報', desc: '全球公認高精準度主模型（權重 34%）' },
-              { key: 'jma', label: 'JMA 日本氣象廳數值模式', desc: '東亞與台灣周邊鋒面降雨掌握極佳（權重 30%）' },
-              { key: 'gfs', label: 'NOAA GFS 美國全球預報', desc: '補足大尺度系統與溫差變化（權重 18%）' },
-              { key: 'bestMatch', label: 'Open-Meteo 區域高解析融合', desc: '自動結合多網格地面觀測校正（權重 18%）' },
+              { key: 'ecmwf', label: 'ECMWF 歐洲中期天氣預報', desc: '全球公認高精準度主模型（基準權重 34%）' },
+              { key: 'jma', label: 'JMA 日本氣象廳數值模式', desc: '東亞與台灣周邊鋒面降雨掌握極佳（基準權重 30%）' },
+              { key: 'gfs', label: 'NOAA GFS 美國全球預報', desc: '補足大尺度系統與溫差變化（基準權重 18%）' },
+              { key: 'bestMatch', label: 'Open-Meteo 區域高解析融合', desc: '自動結合多網格地面觀測校正（基準權重 18%）' },
             ] as const
           ).map((src) => (
             <div key={src.key} className="settings-row">
@@ -456,40 +503,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ))}
 
-          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+          <div className="settings-row settings-row--stacked">
             <div className="settings-row__info">
               <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <KeyRound size={14} />
                 中央氣象署 CWA 授權碼（選填加強台灣在地準確度）
               </span>
               <span className="settings-row__desc">
-                若你有台灣中央氣象署開放資料免費 Authorization Key，貼上後會自動加入多方融合校準。
+                貼上台灣中央氣象署開放資料免費授權碼後會自動加入多方融合。關閉單一模型或填入 CWA 授權碼後，系統會自動重新分配各來源的計算權重。
               </span>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="password"
-                className="glass-input"
-                placeholder="CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
-                value={settings.sources.cwaApiKey}
-                onChange={(e) => {
-                  setCwaSaved(false);
-                  onChange((prev) => ({
-                    ...prev,
-                    sources: { ...prev.sources, cwaApiKey: e.target.value },
-                  }));
-                }}
-              />
+
+            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+              <div className="password-field-wrap">
+                <input
+                  type={showCwaKey ? 'text' : 'password'}
+                  className="glass-input"
+                  style={{ paddingRight: 40 }}
+                  placeholder="CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
+                  value={settings.sources.cwaApiKey}
+                  onChange={(e) => {
+                    setCwaStatus({ kind: 'idle', text: '' });
+                    onChange((prev) => ({
+                      ...prev,
+                      sources: { ...prev.sources, cwaApiKey: e.target.value },
+                    }));
+                  }}
+                />
+                <button
+                  type="button"
+                  className="password-eye-btn"
+                  aria-label={showCwaKey ? '隱藏授權碼' : '顯示授權碼'}
+                  title={showCwaKey ? '隱藏授權碼' : '顯示授權碼'}
+                  onClick={() => setShowCwaKey((v) => !v)}
+                >
+                  {showCwaKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
               <button
                 type="button"
                 className="secondary-btn"
-                onClick={() => setCwaSaved(true)}
+                onClick={handleSaveCwaKey}
+                disabled={cwaStatus.kind === 'checking'}
                 style={{ flexShrink: 0 }}
               >
-                {cwaSaved ? <Check size={14} /> : null}
-                {cwaSaved ? '已套用' : '儲存'}
+                {cwaStatus.kind === 'ok' ? <Check size={14} /> : null}
+                {cwaStatus.kind === 'checking' ? '驗證中…' : '儲存'}
               </button>
             </div>
+
+            {cwaStatus.text && (
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  color:
+                    cwaStatus.kind === 'ok'
+                      ? 'var(--accent-green)'
+                      : cwaStatus.kind === 'warn'
+                        ? 'var(--accent-red)'
+                        : 'var(--ink-secondary)',
+                }}
+              >
+                {cwaStatus.text}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -504,7 +582,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="settings-row">
             <div className="settings-row__info">
               <span className="settings-row__label">玻璃氛圍色調</span>
-              <span className="settings-row__desc">「跟隨天色」會依目前日夜與晴雨自動調整玻璃光感</span>
+              <span className="settings-row__desc">
+                {settings.theme === 'light'
+                  ? '目前為奶油淺色；切換至「暖夜深色」或「跟隨天色」可自訂 5 種暗色色調'
+                  : '「跟隨天色」會依目前日夜與晴雨自動調整玻璃光感'}
+              </span>
             </div>
             <div className="segment-control">
               {(
@@ -528,48 +610,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
-            <div className="settings-row__info">
-              <span className="settings-row__label">暗色玻璃色調</span>
-              <span className="settings-row__desc">點選即可即時套用深色模式專屬配色</span>
+          {settings.theme !== 'light' && (
+            <div className="settings-row settings-row--stacked">
+              <div className="settings-row__info">
+                <span className="settings-row__label">暗色玻璃色調</span>
+                <span className="settings-row__desc">切換至暖夜深色或跟隨天色進入夜晚時生效</span>
+              </div>
+              <div className="palette-grid">
+                {DARK_PALETTE_OPTIONS.map((opt) => {
+                  const active = (settings.darkPalette ?? 'warm-slate') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        onChange((prev) => ({
+                          ...prev,
+                          darkPalette: opt.id,
+                        }))
+                      }
+                      className={`option-chip-btn ${active ? 'option-chip-btn--selected' : ''}`}
+                    >
+                      <span
+                        style={{
+                          width: 15,
+                          height: 15,
+                          borderRadius: '50%',
+                          background: `linear-gradient(135deg, ${opt.bg} 45%, ${opt.accent} 100%)`,
+                          border: '1px solid rgba(255,255,255,0.28)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {DARK_PALETTE_OPTIONS.map((opt) => {
-                const active = (settings.darkPalette ?? 'warm-slate') === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      onChange((prev) => ({
-                        ...prev,
-                        darkPalette: opt.id,
-                        theme: prev.theme === 'light' ? 'dark' : prev.theme,
-                      }))
-                    }
-                    className="secondary-btn"
-                    style={{
-                      padding: '8px 13px',
-                      borderColor: active ? opt.accent : undefined,
-                      boxShadow: active ? `0 0 0 1.5px ${opt.accent}` : undefined,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 16,
-                        height: 16,
-                        borderRadius: '50%',
-                        background: `linear-gradient(135deg, ${opt.bg} 45%, ${opt.accent} 100%)`,
-                        border: '1px solid rgba(255,255,255,0.28)',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
 
           <div className="settings-row">
             <div className="settings-row__info">
@@ -595,12 +673,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {(settings.weatherEffectsEnabled ?? true) && (
-            <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+            <div className="settings-row settings-row--stacked">
               <div className="settings-row__info">
                 <span className="settings-row__label">背景特效模式 / 預覽</span>
                 <span className="settings-row__desc">平日選「即時自動」即可，也能隨時點選預覽其他季節或雷雨</span>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <div className="effect-grid">
                 {EFFECT_PREVIEW_OPTIONS.map((opt) => {
                   const active = (settings.effectPreview ?? 'auto') === opt.id;
                   return (
@@ -608,13 +686,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, effectPreview: opt.id }))}
-                      className="secondary-btn"
-                      style={{
-                        padding: '7px 12px',
-                        borderColor: active ? 'var(--accent-blue)' : undefined,
-                        background: active ? 'var(--accent-blue-soft)' : undefined,
-                        color: active ? 'var(--accent-blue)' : undefined,
-                      }}
+                      className={`option-chip-btn ${opt.id === 'auto' ? 'effect-grid__primary' : ''} ${
+                        active ? 'option-chip-btn--selected' : ''
+                      }`}
                     >
                       {opt.label}
                     </button>
@@ -624,7 +698,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
 
-          <div className="settings-row" style={{ alignItems: 'flex-start' }}>
+          <div className="settings-row settings-row--stacked">
             <div className="settings-row__info">
               <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Smartphone size={14} />
