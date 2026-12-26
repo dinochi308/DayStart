@@ -1,11 +1,15 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { AggregatedWeather, CapybaraMood, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
+
+export type CapyAction = 'idle' | 'happy' | 'eating';
 
 interface CapybaraMascotProps {
   mood: CapybaraMood;
   size?: number;
   interactive?: boolean;
+  action?: CapyAction;
+  actionNonce?: number;
   onPet?: () => void;
   className?: string;
 }
@@ -32,8 +36,15 @@ export function resolveCapybaraMood(
 export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): {
   badge: string;
   petLines: string[];
+  feedLines: string[];
 } {
   const n = mascotName.trim() || '巴拉';
+  const commonFeed = [
+    `嚼嚼嚼…這顆橘子好甜喔！謝謝你 🍊💛`,
+    `啊嗚一口吃掉！${n} 的元氣瞬間補滿 100% ✨`,
+    `（臉頰鼓鼓的）好好吃～再給我摸摸頭嘛 🍊`,
+  ];
+
   switch (mood) {
     case 'rainy':
       return {
@@ -41,106 +52,166 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         petLines: [
           `下雨天路面滑滑的，出門要跟 ${n} 一樣慢慢走喔 ☂️`,
           `${n} 幫你把四個氣象台都比對過了，記得帶傘最安心！`,
-          `聽著雨聲發呆其實也很療癒對吧～ 💧`,
+          `嘻嘻～聽著雨聲發呆其實超療癒的 💧`,
         ],
+        feedLines: commonFeed,
       };
     case 'storm':
       return {
         badge: `${n} 穿好小雨衣護航中 ⚡`,
         petLines: [
-          `外面雷雨好大！${n} 縮在小雨衣裡陪你，出門要注意安全喔 ⚡`,
-          `這種天氣記得拿防風傘，別被風吹走啦～`,
-          `忙完趕快回家跟 ${n} 一起窩在暖暖的地方吧 🍊`,
+          `外面打雷好大聲！${n} 穿好小黃雨衣陪你，出門要注意安全喔 ⚡`,
+          `記得帶穩固一點的防風傘，別被風吹走啦～`,
+          `忙完趕快回家跟 ${n} 一起窩在暖暖的地方吧 💛`,
         ],
+        feedLines: commonFeed,
       };
     case 'cold':
       return {
-        badge: `${n} 圍上暖暖圍巾了 🧣`,
+        badge: `${n} 圍上暖暖圍巾抱熱可可 🧣`,
         petLines: [
-          `呼～今天涼涼的，${n} 幫你把圍巾和熱飲都準備好囉 🧣`,
-          `記得洋蔥式穿搭，才不會著涼喔！`,
-          `摸摸 ${n} 的毛毛，分你一點暖呼呼的體溫 💛`,
+          `呼～今天冷冷的，${n} 幫你把圍巾和熱飲都準備好囉 🧣`,
+          `出門記得洋蔥式穿搭，才不會著涼喔！`,
+          `靠過來一點，分你 ${n} 暖呼呼的毛毛體溫 💛`,
         ],
+        feedLines: commonFeed,
       };
     case 'hot':
       return {
-        badge: `${n} 戴墨鏡防曬中 🕶️`,
+        badge: `${n} 戴墨鏡防曬耍酷中 🕶️`,
         petLines: [
           `太陽公公今天超熱情！記得多喝水不要曬暈了 💧`,
-          `${n} 頭上的橘子都要變溫熱橘子汁了，出門要防曬喔 🍊`,
+          `${n} 頭上的橘子都要變溫熱橘子汁了，要防曬喔 🍊`,
           `進冷氣房前先擦擦汗，這樣最舒服～`,
         ],
+        feedLines: commonFeed,
       };
     case 'cozy-home':
       return {
         badge: `${n} 正在泡橘子溫泉耍廢 ♨️`,
         petLines: [
-          `今天休息沒行程，就跟 ${n} 一起理直氣壯宅在家吧 ♨️`,
-          `泡杯喜歡的熱茶、蓋上被子，這才是完美的休假節奏 🍊`,
+          `今天休息沒行程，就跟 ${n} 一起理直氣壯宅在家泡湯吧 ♨️`,
+          `泡杯喜歡的熱茶、蓋上被子，這才是滿分的休假節奏 🍊`,
           `什麼都不做也是一種超棒的充電方式喔！`,
         ],
+        feedLines: commonFeed,
       };
     case 'holiday-outing':
       return {
-        badge: `${n} 戴草帽準備去散步 🌿`,
+        badge: `${n} 戴小草帽準備去散步 🌿`,
         petLines: [
-          `今天紅休又沒排事、天氣還這麼棒！跟 ${n} 出去曬曬太陽吧 ☀️`,
+          `今天紅休又沒排事、天氣還這麼棒！跟 ${n} 出去曬太陽吧 ☀️`,
           `散步配一杯好喝的飲料，心情馬上加 100 分 🍊`,
           `走吧走吧，好天氣是不等人的～ ✨`,
         ],
+        feedLines: commonFeed,
       };
     case 'sleepy':
       return {
-        badge: `${n} 正在打盹準備明早叫你 🌙`,
+        badge: `${n} 戴睡帽打盹等你睡覺 🌙`,
         petLines: [
           `夜深了還沒睡嗎？${n} 已經先把明天的天氣看好囉 🌙`,
-          `早點休息，明早我會從螢幕上方輕輕跳出來叫你起床～`,
+          `早點休息，明早我會從螢幕上方蹦出來叫你起床～`,
           `晚安 zZz… 頭上的小橘子也睡著了 🍊`,
         ],
+        feedLines: commonFeed,
       };
     default:
       return {
-        badge: `${n} 頂著小橘子陪你開始一天 🍊`,
+        badge: `${n} 頂著小橘子元氣滿滿 🍊`,
         petLines: [
-          `早安呀！今天也要跟 ${n} 一樣不慌不忙、開心過一天 🍊`,
-          `摸摸頭～頭上的小橘子差點滾下來了哈哈 ✨`,
+          `早安呀！今天也要跟 ${n} 一樣軟呼呼、開心過一天 🍊`,
+          `摸摸頭好舒服～頭上的小橘子差點滾下來了哈哈 ✨`,
           `有什麼行程都可以記進班表，${n} 會幫你盯著天氣跟紅休喔！`,
         ],
+        feedLines: commonFeed,
       };
   }
 }
 
 export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
   mood,
-  size = 112,
+  size = 128,
   interactive = false,
+  action = 'idle',
+  actionNonce = 0,
   onPet,
   className = '',
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [squishing, setSquishing] = useState(false);
-  const [hearts, setHearts] = useState<number[]>([]);
+  const [blinking, setBlinking] = useState(false);
+  const [localAction, setLocalAction] = useState<CapyAction>('idle');
+  const [particles, setParticles] = useState<Array<{ id: number; glyph: string; left: number }>>([]);
+
+  // Natural rhythmic eye blinking across all browsers (100% reliable on iOS/Android/Desktop)
+  useEffect(() => {
+    let blinkTimeout = 0;
+    let scheduleTimeout = 0;
+
+    const scheduleBlink = () => {
+      const delay = 2300 + Math.random() * 2100;
+      scheduleTimeout = window.setTimeout(() => {
+        setBlinking(true);
+        blinkTimeout = window.setTimeout(() => {
+          setBlinking(false);
+          scheduleBlink();
+        }, 150);
+      }, delay);
+    };
+
+    scheduleBlink();
+    return () => {
+      window.clearTimeout(blinkTimeout);
+      window.clearTimeout(scheduleTimeout);
+    };
+  }, []);
+
+  // React to external action triggers (e.g. Feed Orange / Pet buttons)
+  useEffect(() => {
+    if (!actionNonce || action === 'idle') return;
+    setLocalAction(action);
+    spawnBurst(action === 'eating' ? ['🍊', '✨', '💛'] : ['💗', '✨', '♥']);
+    const timer = window.setTimeout(() => setLocalAction('idle'), action === 'eating' ? 2100 : 1700);
+    return () => window.clearTimeout(timer);
+  }, [actionNonce, action]);
+
+  const spawnBurst = (glyphs: string[]) => {
+    const batch = glyphs.map((glyph, idx) => ({
+      id: Date.now() + Math.random() + idx,
+      glyph,
+      left: 22 + idx * 26 + Math.round(Math.random() * 8 - 4),
+    }));
+    setParticles((prev) => [...prev.slice(-4), ...batch]);
+    window.setTimeout(() => {
+      setParticles((prev) => prev.filter((p) => !batch.some((b) => b.id === p.id)));
+    }, 1050);
+  };
 
   const handleClick = () => {
     if (!interactive) return;
-    setSquishing(false);
-    window.requestAnimationFrame(() => setSquishing(true));
-    const id = Date.now() + Math.random();
-    setHearts((prev) => [...prev.slice(-3), id]);
-    window.setTimeout(() => {
-      setHearts((prev) => prev.filter((x) => x !== id));
-    }, 950);
+    setLocalAction('happy');
+    spawnBurst(['💗', '✨', '🍊']);
+    window.setTimeout(() => setLocalAction('idle'), 1600);
     onPet?.();
   };
+
+  const effectiveAction = localAction !== 'idle' ? localAction : action;
+  const isHappyFace = effectiveAction === 'happy' || effectiveAction === 'eating';
+  const isEating = effectiveAction === 'eating';
+
+  const outline = '#5A3921';
 
   return (
     <div
       className={`capy-wrap ${interactive ? 'capy-wrap--interactive' : ''} ${
-        squishing ? 'capy-wrap--squish' : ''
+        effectiveAction === 'happy'
+          ? 'capy-wrap--jump'
+          : effectiveAction === 'eating'
+            ? 'capy-wrap--munch'
+            : ''
       } ${className}`}
       style={{ width: size, height: size }}
       onClick={handleClick}
-      onAnimationEnd={() => setSquishing(false)}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={
@@ -153,231 +224,401 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
             }
           : undefined
       }
-      aria-label={interactive ? '摸摸水豚小精靈' : undefined}
-      title={interactive ? '點一下摸摸巴拉 🍊' : undefined}
+      aria-label={interactive ? '點一下摸摸卡比巴拉小精靈' : undefined}
+      title={interactive ? '點點我摸摸頭 🍊' : undefined}
     >
-      {/* Floating cute hearts on tap */}
-      {hearts.map((id, i) => (
+      {/* Floating cute particle burst */}
+      {particles.map((p, idx) => (
         <span
-          key={id}
+          key={p.id}
           className="capy-heart"
-          style={{ left: `${36 + ((i * 19) % 34)}%` }}
+          style={{ left: `${p.left}%`, animationDelay: `${idx * 75}ms` }}
           aria-hidden="true"
         >
-          {i % 2 === 0 ? '♥' : '✦'}
+          {p.glyph}
         </span>
       ))}
 
-      <svg
-        viewBox="0 0 200 200"
-        width={size}
-        height={size}
-        className="capy-svg"
-        aria-hidden="true"
-      >
+      {/* Falling orange animation when eating */}
+      {isEating && (
+        <span className="capy-falling-orange" aria-hidden="true">
+          🍊
+        </span>
+      )}
+
+      <div className="capy-motion-stage">
+        <svg
+          viewBox="0 0 240 240"
+          width={size}
+          height={size}
+          className="capy-svg"
+          aria-hidden="true"
+        >
         <defs>
-          <linearGradient id={`${uid}-body`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#DCAD80" />
-            <stop offset="65%" stopColor="#C48F5F" />
-            <stop offset="100%" stopColor="#B0794B" />
+          <linearGradient id={`${uid}-fur`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#E6BA8A" />
+            <stop offset="58%" stopColor="#D39D68" />
+            <stop offset="100%" stopColor="#BC824E" />
           </linearGradient>
+          <radialGradient id={`${uid}-forehead`} cx="50%" cy="35%" r="55%">
+            <stop offset="0%" stopColor="#F8DFBE" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="#E6BA8A" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${uid}-belly`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#F6E9D8" />
-            <stop offset="100%" stopColor="#EBD4BA" />
+            <stop offset="0%" stopColor="#FFF6E8" />
+            <stop offset="100%" stopColor="#F5DEC0" />
           </linearGradient>
-          <linearGradient id={`${uid}-yuzu`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFBC57" />
-            <stop offset="100%" stopColor="#F48B29" />
-          </linearGradient>
+          <radialGradient id={`${uid}-yuzu`} cx="38%" cy="32%" r="65%">
+            <stop offset="0%" stopColor="#FFD26E" />
+            <stop offset="60%" stopColor="#FF9E36" />
+            <stop offset="100%" stopColor="#E87A18" />
+          </radialGradient>
           <linearGradient id={`${uid}-tub`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#D7A778" />
-            <stop offset="100%" stopColor="#A97447" />
+            <stop offset="0%" stopColor="#E3B584" />
+            <stop offset="100%" stopColor="#B87F4C" />
           </linearGradient>
           <linearGradient id={`${uid}-umb`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#9ED3FF" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#5FA8F5" stopOpacity="0.82" />
+            <stop offset="0%" stopColor="#BCE3FF" stopOpacity="0.94" />
+            <stop offset="100%" stopColor="#6BB4FA" stopOpacity="0.88" />
           </linearGradient>
         </defs>
 
-        {/* Soft ground shadow */}
-        <ellipse cx="100" cy="176" rx="54" ry="11" fill="rgba(50, 32, 18, 0.14)" />
+        {/* Ground shadow that breathes with Capybara's bounce */}
+        <ellipse
+          cx="120"
+          cy="214"
+          rx="66"
+          ry="11"
+          fill="rgba(54, 34, 18, 0.16)"
+          className="capy-shadow-pulse"
+        />
 
-        {/* Cozy Hot-Spring Tub Back Rim */}
+        {/* Cozy Hot-Spring Tub Back Water + Steam */}
         {mood === 'cozy-home' && (
           <g>
-            {/* Gentle rising steam */}
-            <path d="M52 104 Q47 92 54 80" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="3.2" strokeLinecap="round" className="capy-steam" />
-            <path d="M148 102 Q154 88 146 76" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="3.2" strokeLinecap="round" className="capy-steam capy-steam--delay" />
-            <ellipse cx="100" cy="134" rx="68" ry="16" fill="#CBE7F8" opacity="0.88" />
+            <path d="M56 122 Q48 106 58 92" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="4" strokeLinecap="round" className="capy-steam" />
+            <path d="M184 118 Q192 102 182 88" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="4" strokeLinecap="round" className="capy-steam capy-steam--delay" />
+            <ellipse cx="120" cy="160" rx="84" ry="20" fill="#BCE6FA" stroke={outline} strokeWidth="3.5" />
           </g>
         )}
 
-        {/* Rainy / Storm Transparent Cute Umbrella Behind/Over Head */}
+        {/* Rainy Cute Glass Polka-Dot Umbrella */}
         {mood === 'rainy' && (
-          <g className="capy-umbrella">
-            <line x1="146" y1="62" x2="146" y2="144" stroke="#7A563A" strokeWidth="3.5" strokeLinecap="round" />
-            <path d="M146 144 Q146 153 139 153" fill="none" stroke="#7A563A" strokeWidth="3.5" strokeLinecap="round" />
+          <g className="capy-umbrella-sway">
+            <line x1="176" y1="68" x2="176" y2="174" stroke={outline} strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M176 174 Q176 184 167 184" fill="none" stroke={outline} strokeWidth="4.5" strokeLinecap="round" />
             <path
-              d="M92 66 C98 28, 192 28, 196 66 Q178 58 162 66 Q146 58 130 66 Q112 58 92 66 Z"
+              d="M112 76 C120 30, 224 30, 232 76 Q212 67 192 76 Q172 67 152 76 Q132 67 112 76 Z"
               fill={`url(#${uid}-umb)`}
-              stroke="#FFFFFF"
-              strokeWidth="2"
-              strokeOpacity="0.85"
+              stroke={outline}
+              strokeWidth="4"
+              strokeLinejoin="round"
             />
-            <circle cx="144" cy="30" r="3.5" fill="#5FA8F5" />
+            <circle cx="148" cy="54" r="4" fill="#FFFFFF" opacity="0.72" />
+            <circle cx="176" cy="46" r="4.5" fill="#FFFFFF" opacity="0.78" />
+            <circle cx="204" cy="56" r="3.8" fill="#FFFFFF" opacity="0.7" />
+            <circle cx="172" cy="31" r="4.5" fill="#6BB4FA" stroke={outline} strokeWidth="3" />
           </g>
         )}
 
-        {/* Main Capybara Group (gentle breathing animation) */}
-        <g className="capy-body-bob">
-          {/* Ears */}
+        {/* ===== Main Lively Bouncing Chibi Mochi Capybara ===== */}
+        <g className="capy-mochi-bounce">
+          {/* Cute Round Ears (independent twitch!) */}
           <g className="capy-ear-l">
-            <ellipse cx="58" cy="82" rx="14" ry="16" transform="rotate(-20 58 82)" fill="#B37D4E" />
-            <ellipse cx="59" cy="83" rx="7" ry="8.5" transform="rotate(-20 59 83)" fill="#F0BEB0" />
+            <ellipse cx="64" cy="94" rx="18" ry="19" transform="rotate(-24 64 94)" fill="#C98E59" stroke={outline} strokeWidth="4.5" />
+            <ellipse cx="66" cy="96" rx="9" ry="10" transform="rotate(-24 66 96)" fill="#F9C1B6" />
           </g>
           <g className="capy-ear-r">
-            <ellipse cx="142" cy="82" rx="14" ry="16" transform="rotate(20 142 82)" fill="#B37D4E" />
-            <ellipse cx="141" cy="83" rx="7" ry="8.5" transform="rotate(20 141 83)" fill="#F0BEB0" />
+            <ellipse cx="176" cy="94" rx="18" ry="19" transform="rotate(24 176 94)" fill="#C98E59" stroke={outline} strokeWidth="4.5" />
+            <ellipse cx="174" cy="96" rx="9" ry="10" transform="rotate(24 174 96)" fill="#F9C1B6" />
           </g>
 
-          {/* Plump rounded body & head silhouette */}
+          {/* Plump Squishy Mochi Pear Body (wider than tall = max kawaii!) */}
           <path
-            d="M42 136 C42 84, 64 56, 100 56 C136 56, 158 84, 158 136 C158 164, 134 176, 100 176 C66 176, 42 164, 42 136 Z"
-            fill={`url(#${uid}-body)`}
-          />
-
-          {/* Soft tummy highlight */}
-          <ellipse cx="100" cy="154" rx="36" ry="18" fill={`url(#${uid}-belly)`} opacity="0.82" />
-
-          {/* Storm yellow cute raincoat hood */}
-          {mood === 'storm' && (
-            <g>
-              <path
-                d="M44 128 C40 78, 64 50, 100 50 C136 50, 160 78, 156 128 C149 116, 144 96, 140 86 C128 70, 72 70, 60 86 C56 96, 51 116, 44 128 Z"
-                fill="#FFD45C"
-                stroke="#F2B830"
-                strokeWidth="2.5"
-              />
-              <path d="M52 138 Q100 154 148 138 L154 166 Q100 178 46 166 Z" fill="#FFD45C" opacity="0.95" />
-              <circle cx="100" cy="155" r="3.5" fill="#E39A1E" />
-              <circle cx="100" cy="166" r="3.5" fill="#E39A1E" />
-            </g>
-          )}
-
-          {/* Cold knitted pastel scarf */}
-          {mood === 'cold' && (
-            <g>
-              <path
-                d="M52 128 Q100 145 148 128 Q151 138 145 146 Q100 162 55 146 Q49 138 52 128 Z"
-                fill="#F08A8A"
-              />
-              <path d="M122 142 L136 166 Q126 172 115 166 L108 145 Z" fill="#E37676" />
-              <path d="M68 136 L65 147 M84 141 L82 152 M100 143 L100 154 M116 141 L118 152" stroke="#FFD6D6" strokeWidth="2.4" strokeLinecap="round" />
-            </g>
-          )}
-
-          {/* Eyes based on mood */}
-          {mood === 'hot' ? (
-            /* Tiny cool round sunglasses */
-            <g>
-              <circle cx="75" cy="103" r="13" fill="#2A2624" stroke="#F7D08A" strokeWidth="2.4" />
-              <circle cx="125" cy="103" r="13" fill="#2A2624" stroke="#F7D08A" strokeWidth="2.4" />
-              <line x1="88" y1="103" x2="112" y2="103" stroke="#F7D08A" strokeWidth="2.6" />
-              <path d="M69 98 L75 95" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
-              <path d="M119 98 L125 95" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
-            </g>
-          ) : mood === 'sleepy' ? (
-            <g>
-              <path d="M66 104 Q74 110 82 104" fill="none" stroke="#4D3220" strokeWidth="3.8" strokeLinecap="round" />
-              <path d="M118 104 Q126 110 134 104" fill="none" stroke="#4D3220" strokeWidth="3.8" strokeLinecap="round" />
-              <text x="148" y="68" fill="#7CA8DC" fontSize="15" fontWeight="700" className="capy-zzz">z</text>
-              <text x="160" y="54" fill="#9EC0EA" fontSize="12" fontWeight="700" className="capy-zzz capy-zzz--2">z</text>
-            </g>
-          ) : mood === 'storm' ? (
-            <g>
-              <circle cx="74" cy="103" r="5.5" fill="#462D1D" />
-              <circle cx="72" cy="101" r="2" fill="#FFFFFF" />
-              <circle cx="126" cy="103" r="5.5" fill="#462D1D" />
-              <circle cx="124" cy="101" r="2" fill="#FFFFFF" />
-            </g>
-          ) : (
-            /* Signature chill happy curved eyes */
-            <g className="capy-blink">
-              <path d="M66 104 Q74 96 82 104" fill="none" stroke="#4A301F" strokeWidth="4.2" strokeLinecap="round" />
-              <path d="M118 104 Q126 96 134 104" fill="none" stroke="#4A301F" strokeWidth="4.2" strokeLinecap="round" />
-            </g>
-          )}
-
-          {/* Rosy peach cheeks */}
-          <ellipse cx="59" cy="116" rx="10" ry="6" fill="#F59B9B" opacity="0.65" />
-          <ellipse cx="141" cy="116" rx="10" ry="6" fill="#F59B9B" opacity="0.65" />
-
-          {/* Adorable snout & smile */}
-          <ellipse cx="100" cy="117" rx="20" ry="15" fill="#EDD1B2" />
-          <ellipse cx="100" cy="111" rx="6.5" ry="4.6" fill="#5A3A25" />
-          <path
-            d="M92 121 Q96 126 100 122 Q104 126 108 121"
-            fill="none"
-            stroke="#5A3A25"
-            strokeWidth="3"
-            strokeLinecap="round"
+            d="M44 156 C44 102, 70 72, 120 72 C170 72, 196 102, 196 156 C196 196, 166 210, 120 210 C74 210, 44 196, 44 156 Z"
+            fill={`url(#${uid}-fur)`}
+            stroke={outline}
+            strokeWidth="4.8"
             strokeLinejoin="round"
           />
 
-          {/* Little stubby paws */}
-          {mood !== 'cozy-home' && (
+          {/* Soft forehead glow sheen */}
+          <ellipse cx="120" cy="100" rx="56" ry="26" fill={`url(#${uid}-forehead)`} />
+
+          {/* Soft creamy round tummy patch */}
+          <ellipse cx="120" cy="180" rx="46" ry="24" fill={`url(#${uid}-belly)`} opacity="0.92" />
+
+          {/* Storm Adorable Duckling Yellow Raincoat */}
+          {mood === 'storm' && (
             <g>
-              <ellipse cx="70" cy="161" rx="11" ry="8" fill="#A97346" />
-              <ellipse cx="130" cy="161" rx="11" ry="8" fill="#A97346" />
+              <path
+                d="M44 150 C38 94, 68 62, 120 62 C172 62, 202 94, 196 150 C186 136, 180 112, 174 102 C158 84, 82 84, 66 102 C60 112, 54 136, 44 150 Z"
+                fill="#FFE066"
+                stroke={outline}
+                strokeWidth="4.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M52 162 Q120 182 188 162 L193 196 Q120 214 47 196 Z"
+                fill="#FFE066"
+                stroke={outline}
+                strokeWidth="4.2"
+                strokeLinejoin="round"
+              />
+              <circle cx="120" cy="183" r="4.5" fill="#F29E2E" stroke={outline} strokeWidth="2.5" />
+              <circle cx="120" cy="197" r="4.5" fill="#F29E2E" stroke={outline} strokeWidth="2.5" />
             </g>
           )}
 
-          {/* Headwear: Straw hat on holiday-outing, otherwise signature Yuzu tangerine! */}
-          {mood === 'holiday-outing' ? (
+          {/* Cold Chunky Strawberry-Cream Knitted Scarf */}
+          {mood === 'cold' && (
             <g>
-              <ellipse cx="100" cy="57" rx="44" ry="10" fill="#F3D59B" stroke="#D9B26F" strokeWidth="2" />
-              <path d="M72 56 C74 34, 126 34, 128 56 Z" fill="#F5DCAB" stroke="#D9B26F" strokeWidth="2" />
-              <path d="M73 51 Q100 56 127 51" fill="none" stroke="#EA7B7B" strokeWidth="5" strokeLinecap="round" />
-              {/* Mini yuzu perched cute on hat brim */}
-              <circle cx="122" cy="48" r="7.5" fill={`url(#${uid}-yuzu)`} />
-              <path d="M123 41 Q129 36 132 40" fill="none" stroke="#5CB85C" strokeWidth="2.5" strokeLinecap="round" />
-            </g>
-          ) : (
-            /* Signature Yuzu / Tangerine on head */
-            <g className="capy-yuzu">
-              <ellipse cx="100" cy="44" rx="17" ry="14" fill={`url(#${uid}-yuzu)`} />
-              <ellipse cx="94" cy="39" rx="5.5" ry="3" transform="rotate(-18 94 39)" fill="#FFE0A3" opacity="0.85" />
-              <path d="M100 30 C102 22, 111 19, 117 24 C112 30, 105 31, 100 30 Z" fill="#5CB85C" />
-              <line x1="100" y1="31" x2="99" y2="25" stroke="#7A5230" strokeWidth="2.6" strokeLinecap="round" />
+              <path
+                d="M54 156 Q120 178 186 156 Q190 169 182 178 Q120 198 58 178 Q50 169 54 156 Z"
+                fill="#F58C96"
+                stroke={outline}
+                strokeWidth="4"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M144 174 L162 204 Q150 212 138 204 L128 178 Z"
+                fill="#E87280"
+                stroke={outline}
+                strokeWidth="3.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M74 166 L70 179 M94 172 L92 185 M118 174 L118 187 M142 172 L144 185"
+                stroke="#FFE3E6"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
             </g>
           )}
+
+          {/* ===== Expressive Kawaii Eyes ===== */}
+          {mood === 'hot' && !isHappyFace ? (
+            /* Pastel-framed cool glossy sunglasses */
+            <g>
+              <circle cx="88" cy="124" r="16" fill="#2E2623" stroke="#FFD685" strokeWidth="4" />
+              <circle cx="152" cy="124" r="16" fill="#2E2623" stroke="#FFD685" strokeWidth="4" />
+              <line x1="104" y1="124" x2="136" y2="124" stroke="#FFD685" strokeWidth="4.2" />
+              <path d="M80 118 L89 113" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.65" />
+              <path d="M144 118 L153 113" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.65" />
+            </g>
+          ) : isHappyFace || mood === 'cozy-home' ? (
+            /* Super-happy sparkling crescent eyes */
+            <g>
+              <path d="M74 126 Q86 112 98 126" fill="none" stroke={outline} strokeWidth="5.2" strokeLinecap="round" />
+              <path d="M142 126 Q154 112 166 126" fill="none" stroke={outline} strokeWidth="5.2" strokeLinecap="round" />
+              {isHappyFace && (
+                <>
+                  <circle cx="71" cy="116" r="2.6" fill="#FFD166" />
+                  <circle cx="169" cy="116" r="2.6" fill="#FFD166" />
+                </>
+              )}
+            </g>
+          ) : mood === 'sleepy' || blinking ? (
+            /* Soft closed blinking / sleeping curved eyelids */
+            <g>
+              <path d="M75 124 Q86 132 97 124" fill="none" stroke={outline} strokeWidth="4.8" strokeLinecap="round" />
+              <path d="M143 124 Q154 132 165 124" fill="none" stroke={outline} strokeWidth="4.8" strokeLinecap="round" />
+            </g>
+          ) : (
+            /* Big Glossy Sparkling Mochi Eyes with dual catchlights! */
+            <g>
+              {/* Left Eye */}
+              <ellipse cx="86" cy="123" rx="11.5" ry="12.8" fill="#3C2415" />
+              <ellipse cx="86" cy="128" rx="6" ry="3.2" fill="#8C5834" opacity="0.55" />
+              <circle cx="82" cy="118" r="4.5" fill="#FFFFFF" />
+              <circle cx="90" cy="127" r="2" fill="#FFFFFF" />
+              {/* Right Eye */}
+              <ellipse cx="154" cy="123" rx="11.5" ry="12.8" fill="#3C2415" />
+              <ellipse cx="154" cy="128" rx="6" ry="3.2" fill="#8C5834" opacity="0.55" />
+              <circle cx="150" cy="118" r="4.5" fill="#FFFFFF" />
+              <circle cx="158" cy="127" r="2" fill="#FFFFFF" />
+            </g>
+          )}
+
+          {/* Juicy Rosy Blush Cheeks + Cute Anime Blush Ticks */}
+          <g opacity={isHappyFace || mood === 'cozy-home' ? 0.92 : 0.72}>
+            <ellipse cx="64" cy="140" rx="16" ry="9.5" fill="#FF92A5" />
+            <path d="M58 142 L61 137 M65 143 L68 138" stroke="#FF6B86" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+            <ellipse cx="176" cy="140" rx="16" ry="9.5" fill="#FF92A5" />
+            <path d="M172 143 L175 138 M179 142 L182 137" stroke="#FF6B86" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+          </g>
+
+          {/* Soft Cream Snout + Shiny Nose + Expressive Mouth */}
+          <g className={isEating ? 'capy-snout-munch' : ''}>
+            <ellipse cx="120" cy="140" rx="25" ry="18" fill="#F7E2C8" stroke={outline} strokeWidth="3.2" />
+            {/* Cute rounded shiny nose */}
+            <ellipse cx="120" cy="132" rx="8" ry="5.5" fill="#4F301C" />
+            <ellipse cx="117.5" cy="130.5" rx="2.4" ry="1.3" fill="#FFFFFF" opacity="0.65" />
+
+            {isHappyFace ? (
+              /* Super happy open smile with cute pink tongue */
+              <g>
+                <path
+                  d="M108 142 Q114 148 120 143 Q126 148 132 142"
+                  fill="none"
+                  stroke={outline}
+                  strokeWidth="3.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M113 145 Q120 157 127 145 Z"
+                  fill="#FF869A"
+                  stroke={outline}
+                  strokeWidth="2.8"
+                  strokeLinejoin="round"
+                />
+              </g>
+            ) : (
+              /* Classic adorable ω smile */
+              <path
+                d="M109 143 Q114.5 150 120 144 Q125.5 150 131 143"
+                fill="none"
+                stroke={outline}
+                strokeWidth="3.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+          </g>
+
+          {/* Adorable Waving Little Front Paws */}
+          {mood !== 'cozy-home' && (
+            <g>
+              <g className="capy-paw-l">
+                <ellipse cx="80" cy="176" rx="14" ry="11" transform="rotate(18 80 176)" fill="#C68C58" stroke={outline} strokeWidth="4" />
+                <ellipse cx="78" cy="177" rx="5" ry="4" fill="#F2C2B2" opacity="0.7" />
+              </g>
+              <g className="capy-paw-r">
+                <ellipse cx="160" cy="176" rx="14" ry="11" transform="rotate(-18 160 176)" fill="#C68C58" stroke={outline} strokeWidth="4" />
+                <ellipse cx="162" cy="177" rx="5" ry="4" fill="#F2C2B2" opacity="0.7" />
+              </g>
+            </g>
+          )}
+
+          {/* Cold tiny steaming cocoa mug held between paws */}
+          {mood === 'cold' && (
+            <g>
+              <path d="M114 166 Q111 159 116 154" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2.4" strokeLinecap="round" className="capy-steam" />
+              <path d="M126 166 Q129 159 124 154" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.4" strokeLinecap="round" className="capy-steam capy-steam--delay" />
+              <rect x="106" y="172" width="28" height="24" rx="8" fill="#FFF7EB" stroke={outline} strokeWidth="3.5" />
+              <path d="M134 178 Q142 178 142 184 Q142 190 134 190" fill="none" stroke={outline} strokeWidth="3.5" strokeLinecap="round" />
+              <circle cx="120" cy="184" r="4" fill="#FF9E36" />
+            </g>
+          )}
+
+          {/* ===== Headwear (with Elastic Secondary Bounce!) ===== */}
+          <g className="capy-hat-bounce">
+            {mood === 'holiday-outing' ? (
+              /* Cute Straw Hat with Coral Ribbon + Mini Yuzu */
+              <g>
+                <ellipse cx="120" cy="74" rx="54" ry="13" fill="#F7DC9C" stroke={outline} strokeWidth="4" />
+                <path d="M84 73 C86 44, 154 44, 156 73 Z" fill="#FAE4AE" stroke={outline} strokeWidth="4" strokeLinejoin="round" />
+                <path d="M85 67 Q120 74 155 67" fill="none" stroke="#FF7B89" strokeWidth="7" strokeLinecap="round" />
+                {/* Cute mini yuzu on brim */}
+                <circle cx="148" cy="63" r="10" fill={`url(#${uid}-yuzu)`} stroke={outline} strokeWidth="3.2" />
+                <path d="M150 54 C153 47 161 46 164 51 C159 55 154 55 150 54 Z" fill="#5CCB68" stroke={outline} strokeWidth="2.4" />
+              </g>
+            ) : mood === 'sleepy' ? (
+              /* Cozy Pastel Sleep Nightcap + Pom-Pom */
+              <g>
+                <path
+                  d="M78 78 C84 42, 144 36, 174 62 C164 68, 156 76, 156 80 Q118 70 78 78 Z"
+                  fill="#9DC3F6"
+                  stroke={outline}
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                />
+                <circle cx="176" cy="64" r="11" fill="#FFF8EE" stroke={outline} strokeWidth="3.6" />
+                <text x="180" y="96" fill="#7CA8DC" fontSize="18" fontWeight="700" className="capy-zzz">z</text>
+                <text x="196" y="78" fill="#A5C7F2" fontSize="14" fontWeight="700" className="capy-zzz capy-zzz--2">z</text>
+              </g>
+            ) : (
+              /* Signature Glossy Bouncy Yuzu Tangerine (plus tiny folded towel in hot spring!) */
+              <g>
+                {mood === 'cozy-home' && (
+                  <rect
+                    x="88"
+                    y="61"
+                    width="64"
+                    height="15"
+                    rx="7"
+                    fill="#FFF7EE"
+                    stroke={outline}
+                    strokeWidth="3.6"
+                  />
+                )}
+                <ellipse
+                  cx="120"
+                  cy={mood === 'cozy-home' ? 48 : 54}
+                  rx="23"
+                  ry="19"
+                  fill={`url(#${uid}-yuzu)`}
+                  stroke={outline}
+                  strokeWidth="4"
+                />
+                <ellipse
+                  cx="111"
+                  cy={mood === 'cozy-home' ? 42 : 48}
+                  rx="7"
+                  ry="3.8"
+                  transform={`rotate(-20 111 ${mood === 'cozy-home' ? 42 : 48})`}
+                  fill="#FFF2C6"
+                  opacity="0.9"
+                />
+                <path
+                  d={`M120 ${mood === 'cozy-home' ? 29 : 35} C123 ${mood === 'cozy-home' ? 18 : 24}, 136 ${mood === 'cozy-home' ? 15 : 21}, 144 ${mood === 'cozy-home' ? 22 : 28} C137 ${mood === 'cozy-home' ? 30 : 36}, 127 ${mood === 'cozy-home' ? 31 : 37}, 120 ${mood === 'cozy-home' ? 29 : 35} Z`}
+                  fill="#5CCB68"
+                  stroke={outline}
+                  strokeWidth="3.2"
+                  strokeLinejoin="round"
+                />
+                <line
+                  x1="120"
+                  y1={mood === 'cozy-home' ? 31 : 37}
+                  x2="119"
+                  y2={mood === 'cozy-home' ? 23 : 29}
+                  stroke={outline}
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
+          </g>
         </g>
 
         {/* Cozy Hot-Spring Tub Front Wooden Rim */}
         {mood === 'cozy-home' && (
           <g>
             <path
-              d="M34 134 C34 146, 166 146, 166 134 L160 172 C158 182, 42 182, 40 172 Z"
+              d="M36 160 C36 176, 204 176, 204 160 L196 206 C194 218, 46 218, 44 206 Z"
               fill={`url(#${uid}-tub)`}
-              stroke="#8C5D36"
-              strokeWidth="2"
+              stroke={outline}
+              strokeWidth="4.4"
+              strokeLinejoin="round"
             />
-            <path d="M36 146 Q100 156 164 146" fill="none" stroke="#8C5D36" strokeWidth="2.5" opacity="0.6" />
-            <path d="M39 160 Q100 169 161 160" fill="none" stroke="#8C5D36" strokeWidth="2.5" opacity="0.6" />
-            {/* Tiny floating yuzu in the hot spring */}
-            <circle cx="56" cy="136" r="7" fill={`url(#${uid}-yuzu)`} />
-            <circle cx="144" cy="135" r="6" fill={`url(#${uid}-yuzu)`} />
+            <path d="M40 176 Q120 189 200 176" fill="none" stroke={outline} strokeWidth="3.2" opacity="0.55" />
+            <path d="M43 194 Q120 206 197 194" fill="none" stroke={outline} strokeWidth="3.2" opacity="0.55" />
+            {/* Two floating cute mini yuzus */}
+            <circle cx="66" cy="162" r="9.5" fill={`url(#${uid}-yuzu)`} stroke={outline} strokeWidth="3" />
+            <circle cx="174" cy="161" r="8.5" fill={`url(#${uid}-yuzu)`} stroke={outline} strokeWidth="3" />
           </g>
         )}
 
-        {/* Cute floating sparkle stars for sunny / holiday */}
+        {/* Twinkling Cute Sparkles */}
         {(mood === 'sunny' || mood === 'holiday-outing') && (
-          <g fill="#FFCA64" opacity="0.85">
-            <path d="M34 56 L36.5 62 L42.5 64.5 L36.5 67 L34 73 L31.5 67 L25.5 64.5 L31.5 62 Z" />
-            <path d="M166 44 L168 48.5 L172.5 50.5 L168 52.5 L166 57 L164 52.5 L159.5 50.5 L164 48.5 Z" />
+          <g className="capy-sparkle-twinkle" fill="#FFCA57">
+            <path d="M36 62 L39.5 70 L47.5 73.5 L39.5 77 L36 85 L32.5 77 L24.5 73.5 L32.5 70 Z" />
+            <path d="M204 48 L206.5 54 L212.5 56.5 L206.5 59 L204 65 L201.5 59 L195.5 56.5 L201.5 54 Z" />
           </g>
         )}
-      </svg>
+        </svg>
+      </div>
     </div>
   );
 };

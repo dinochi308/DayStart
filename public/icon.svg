@@ -1,62 +1,64 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="skyBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#B9DCFF" />
-      <stop offset="52%" stop-color="#DDF0FF" />
-      <stop offset="100%" stop-color="#FCE8D5" />
+      <stop offset="0%" stop-color="#C2E0FF" />
+      <stop offset="52%" stop-color="#E6F3FF" />
+      <stop offset="100%" stop-color="#FDE9D8" />
     </linearGradient>
-    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#FFD494" stop-opacity="0" />
-    </radialGradient>
     <linearGradient id="capyFur" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#D7A97C" />
-      <stop offset="100%" stop-color="#B88354" />
+      <stop offset="0%" stop-color="#E6BA8A" />
+      <stop offset="60%" stop-color="#D39D68" />
+      <stop offset="100%" stop-color="#BC824E" />
     </linearGradient>
+    <radialGradient id="yuzu" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFD26E" />
+      <stop offset="65%" stop-color="#FF9E36" />
+      <stop offset="100%" stop-color="#E87A18" />
+    </radialGradient>
     <linearGradient id="glassCard" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.18" />
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.2" />
     </linearGradient>
   </defs>
 
-  <!-- Soft Apple squircle backdrop -->
-  <rect width="512" height="512" rx="120" fill="url(#skyBg)" />
-  <circle cx="370" cy="130" r="145" fill="url(#sunGlow)" />
+  <rect width="512" height="512" rx="124" fill="url(#skyBg)" />
+  <rect x="40" y="40" width="432" height="432" rx="98" fill="url(#glassCard)" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="6" />
 
-  <!-- Frosted glass ring cushion -->
-  <rect x="44" y="44" width="424" height="424" rx="96" fill="url(#glassCard)" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="5" />
+  <!-- Cute Round Ears -->
+  <ellipse cx="144" cy="216" rx="36" ry="38" transform="rotate(-24 144 216)" fill="#C98E59" stroke="#5A3921" stroke-width="10" />
+  <ellipse cx="148" cy="220" rx="18" ry="20" transform="rotate(-24 148 220)" fill="#F9C1B6" />
+  <ellipse cx="368" cy="216" rx="36" ry="38" transform="rotate(24 368 216)" fill="#C98E59" stroke="#5A3921" stroke-width="10" />
+  <ellipse cx="364" cy="220" rx="18" ry="20" transform="rotate(24 364 220)" fill="#F9C1B6" />
 
-  <!-- Capybara ears -->
-  <ellipse cx="164" cy="212" rx="30" ry="34" transform="rotate(-18 164 212)" fill="#B57E4F" />
-  <ellipse cx="166" cy="215" rx="15" ry="18" transform="rotate(-18 166 215)" fill="#E7B59B" />
-  <ellipse cx="348" cy="212" rx="30" ry="34" transform="rotate(18 348 212)" fill="#B57E4F" />
-  <ellipse cx="346" cy="215" rx="15" ry="18" transform="rotate(18 346 215)" fill="#E7B59B" />
+  <!-- Plump Mochi Body -->
+  <path d="M104 336 C104 226, 156 168, 256 168 C356 168, 408 226, 408 336 C408 416, 348 444, 256 444 C164 444, 104 416, 104 336 Z" fill="url(#capyFur)" stroke="#5A3921" stroke-width="10" stroke-linejoin="round" />
+  <ellipse cx="256" cy="390" rx="92" ry="44" fill="#FFF4E4" opacity="0.9" />
 
-  <!-- Capybara round plump body/head -->
-  <path d="M124 345 C124 238, 174 176, 256 176 C338 176, 388 238, 388 345 C388 408, 336 436, 256 436 C176 436, 124 408, 124 345 Z" fill="url(#capyFur)" />
-  <!-- Warm cream belly -->
-  <ellipse cx="256" cy="396" rx="76" ry="36" fill="#F2E2CE" opacity="0.72" />
+  <!-- Big Glossy Sparkling Eyes -->
+  <ellipse cx="188" cy="272" rx="23" ry="26" fill="#3C2415" />
+  <circle cx="180" cy="262" r="9" fill="#FFFFFF" />
+  <circle cx="196" cy="280" r="4" fill="#FFFFFF" />
 
-  <!-- Signature yuzu tangerine on head -->
-  <ellipse cx="256" cy="146" rx="34" ry="29" fill="#FF9F38" />
-  <ellipse cx="244" cy="137" rx="11" ry="6" transform="rotate(-18 244 137)" fill="#FFD699" opacity="0.82" />
-  <path d="M256 118 C258 102, 274 96, 286 105 C276 116, 265 119, 256 118 Z" fill="#5CB85C" />
-  <path d="M256 121 L254 109" stroke="#7A5230" stroke-width="5" stroke-linecap="round" />
+  <ellipse cx="324" cy="272" rx="23" ry="26" fill="#3C2415" />
+  <circle cx="316" cy="262" r="9" fill="#FFFFFF" />
+  <circle cx="332" cy="280" r="4" fill="#FFFFFF" />
 
-  <!-- Chill happy half-closed eyes -->
-  <path d="M182 276 Q198 265 214 276" fill="none" stroke="#4A3222" stroke-width="9" stroke-linecap="round" />
-  <path d="M298 276 Q314 265 330 276" fill="none" stroke="#4A3222" stroke-width="9" stroke-linecap="round" />
+  <!-- Rosy Cheeks -->
+  <ellipse cx="144" cy="306" rx="32" ry="18" fill="#FF92A5" opacity="0.78" />
+  <ellipse cx="368" cy="306" rx="32" ry="18" fill="#FF92A5" opacity="0.78" />
 
-  <!-- Rosy blush cheeks -->
-  <ellipse cx="168" cy="304" rx="22" ry="13" fill="#F69B9B" opacity="0.62" />
-  <ellipse cx="344" cy="304" rx="22" ry="13" fill="#F69B9B" opacity="0.62" />
+  <!-- Snout & Omega Smile -->
+  <ellipse cx="256" cy="306" rx="50" ry="36" fill="#F7E2C8" stroke="#5A3921" stroke-width="7" />
+  <ellipse cx="256" cy="290" rx="16" ry="11" fill="#4F301C" />
+  <path d="M234 312 Q245 326 256 314 Q267 326 278 312" fill="none" stroke="#5A3921" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
 
-  <!-- Cute snout & omega smile -->
-  <ellipse cx="256" cy="308" rx="44" ry="32" fill="#E9CBA8" />
-  <ellipse cx="256" cy="296" rx="14" ry="10" fill="#5C3D28" />
-  <path d="M239 316 Q248 327 256 318 Q264 327 273 316" fill="none" stroke="#5C3D28" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Little Paws -->
+  <ellipse cx="176" cy="382" rx="26" ry="20" transform="rotate(18 176 382)" fill="#C68C58" stroke="#5A3921" stroke-width="8" />
+  <ellipse cx="336" cy="382" rx="26" ry="20" transform="rotate(-18 336 382)" fill="#C68C58" stroke="#5A3921" stroke-width="8" />
 
-  <!-- Little paws -->
-  <ellipse cx="188" cy="398" rx="22" ry="16" fill="#A97447" />
-  <ellipse cx="324" cy="398" rx="22" ry="16" fill="#A97447" />
+  <!-- Plump Shiny Yuzu on Head -->
+  <ellipse cx="256" cy="130" rx="46" ry="38" fill="url(#yuzu)" stroke="#5A3921" stroke-width="9" />
+  <ellipse cx="238" cy="118" rx="14" ry="7.5" transform="rotate(-20 238 118)" fill="#FFF2C6" opacity="0.9" />
+  <path d="M256 92 C262 70, 288 64, 304 78 C290 94, 270 96, 256 92 Z" fill="#5CCB68" stroke="#5A3921" stroke-width="7" stroke-linejoin="round" />
+  <line x1="256" y1="96" x2="254" y2="80" stroke="#5A3921" stroke-width="7" stroke-linecap="round" />
 </svg>

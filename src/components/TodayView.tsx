@@ -13,11 +13,16 @@ import {
   Umbrella,
   Wind,
 } from 'lucide-react';
-import { AggregatedWeather, EffectPreview, MorningBriefing } from '../types';
+import { AggregatedWeather, CapybaraMood, EffectPreview, MorningBriefing } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
-import { CapybaraMascot, getCapybaraMoodMeta, resolveCapybaraMood } from './CapybaraMascot';
+import {
+  CapyAction,
+  CapybaraMascot,
+  getCapybaraMoodMeta,
+  resolveCapybaraMood,
+} from './CapybaraMascot';
 
 interface TodayViewProps {
   weather: AggregatedWeather | null;
@@ -34,6 +39,17 @@ interface TodayViewProps {
 
 const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
+const PLAY_MOODS: CapybaraMood[] = [
+  'sunny',
+  'rainy',
+  'storm',
+  'cold',
+  'hot',
+  'cozy-home',
+  'holiday-outing',
+  'sleepy',
+];
+
 export const TodayView: React.FC<TodayViewProps> = ({
   weather,
   briefing,
@@ -47,20 +63,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onGoSchedule,
 }) => {
   const [petCount, setPetCount] = useState(0);
+  const [feedCount, setFeedCount] = useState(0);
   const [petBubble, setPetBubble] = useState<string | null>(null);
+  const [capyAction, setCapyAction] = useState<CapyAction>('idle');
+  const [actionNonce, setActionNonce] = useState(0);
+  const [manualMoodIdx, setManualMoodIdx] = useState<number | null>(null);
   const mName = mascotName.trim() || '巴拉';
 
   if (!weather || !briefing) {
     return (
       <div className="glass-panel glass-card" style={{ padding: 36, alignItems: 'center', textAlign: 'center' }}>
-        <CapybaraMascot mood="sunny" size={108} />
+        <CapybaraMascot mood="sunny" size={124} />
         <p className="card-body" style={{ marginTop: 6 }}>{mName} 正在幫你比對多方氣象與今日行事曆…</p>
       </div>
     );
   }
 
   const baseMood = resolveCapybaraMood(weather, briefing);
-  const capyMood =
+  const autoMood: CapybaraMood =
     effectPreview === 'heavy-storm'
       ? 'storm'
       : effectPreview === 'light-rain'
@@ -72,12 +92,37 @@ export const TodayView: React.FC<TodayViewProps> = ({
             : effectPreview === 'spring'
               ? 'holiday-outing'
               : baseMood;
+  const capyMood: CapybaraMood = manualMoodIdx !== null ? PLAY_MOODS[manualMoodIdx] : autoMood;
   const moodMeta = getCapybaraMoodMeta(capyMood, mName);
 
   const handlePetCapy = () => {
     const line = moodMeta.petLines[petCount % moodMeta.petLines.length];
     setPetCount((n) => n + 1);
+    setCapyAction('happy');
+    setActionNonce((n) => n + 1);
     setPetBubble(line);
+  };
+
+  const handleFeedOrange = () => {
+    const line = moodMeta.feedLines[feedCount % moodMeta.feedLines.length];
+    setFeedCount((n) => n + 1);
+    setCapyAction('eating');
+    setActionNonce((n) => n + 1);
+    setPetBubble(line);
+  };
+
+  const handleCycleOutfit = () => {
+    const nextIdx = manualMoodIdx === null ? (PLAY_MOODS.indexOf(autoMood) + 1) % PLAY_MOODS.length : manualMoodIdx + 1;
+    if (nextIdx >= PLAY_MOODS.length) {
+      setManualMoodIdx(null);
+      setPetBubble(`換回今天天氣的專屬造型囉！`);
+    } else {
+      setManualMoodIdx(nextIdx);
+      const nextMeta = getCapybaraMoodMeta(PLAY_MOODS[nextIdx], mName);
+      setPetBubble(`登愣～${nextMeta.badge}`);
+    }
+    setCapyAction('happy');
+    setActionNonce((n) => n + 1);
   };
 
   const now = new Date();
@@ -179,9 +224,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div className="capy-whisper-layout">
           <div className="capy-stage">
             <div className="capy-podium">
-              <CapybaraMascot mood={capyMood} size={108} interactive onPet={handlePetCapy} />
+              <CapybaraMascot
+                mood={capyMood}
+                size={128}
+                interactive
+                action={capyAction}
+                actionNonce={actionNonce}
+                onPet={handlePetCapy}
+              />
             </div>
-            <span className="capy-pet-hint">點點 {mName} 摸摸頭</span>
+            <div className="capy-actions-row">
+              <button type="button" className="capy-mini-btn" onClick={handlePetCapy}>
+                摸摸頭
+              </button>
+              <button type="button" className="capy-mini-btn" onClick={handleFeedOrange}>
+                餵橘子 🍊
+              </button>
+              <button type="button" className="capy-mini-btn" onClick={handleCycleOutfit}>
+                換造型
+              </button>
+            </div>
           </div>
 
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
