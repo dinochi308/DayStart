@@ -97,7 +97,8 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     if (!ctx) return;
 
     const isDark = resolvedTone === 'dark';
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // 柔和光影/粒子不需要 2x 全螢幕填充率，1.5x 已足夠且大幅降低每幀像素成本
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let vw = window.innerWidth;
     let vh = window.innerHeight;
     canvas.width = vw * dpr;
@@ -168,7 +169,16 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     let nextLightningMs = performance.now() + (mode === 'storm' ? 4800 + Math.random() * 4800 : Infinity);
     let rafId = 0;
 
+    // 依模式限制重繪頻率：緩慢光影 20fps 已足夠滑順，雨雪/雷暴 30fps，避免每幀全螢幕重繪拖累捲動
+    const frameInterval = mode === 'clear' || mode === 'cloudy' ? 50 : 33;
+    let lastDraw = -Infinity;
+
     const draw = (now: number) => {
+      if (now - lastDraw < frameInterval) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = now;
       ctx.clearRect(0, 0, vw, vh);
 
       // ===== CLEAR / SUNNY: Diagonal Soft Sunbeams + Warm Breathing Glow =====
