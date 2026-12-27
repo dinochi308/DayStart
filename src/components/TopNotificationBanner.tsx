@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { CapybaraMood, TopBannerNotification } from '../types';
 import { CapybaraMascot } from './CapybaraMascot';
 
@@ -129,6 +129,16 @@ export const TopNotificationBanner: React.FC<TopNotificationBannerProps> = ({
 
             <h3 className="top-banner__title">{notification.title}</h3>
             <p className="top-banner__body">{notification.body}</p>
+
+            {notification.alerts && notification.alerts.length > 0 && (
+              <div className="banner-alert-line" role="alert">
+                <AlertTriangle size={13} style={{ flexShrink: 0 }} />
+                <span>
+                  CWA 警特報：
+                  {notification.alerts.map((a) => `${a.phenomena}${a.significance}`).join('、')}
+                </span>
+              </div>
+            )}
 
             {notification.tags.length > 0 && (
               <div className="top-banner__tags">

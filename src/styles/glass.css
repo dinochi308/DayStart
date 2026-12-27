@@ -892,6 +892,32 @@ select:focus-visible {
   margin: 0;
 }
 
+.banner-alert-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+  border: 1px solid rgba(232, 176, 100, 0.28);
+}
+
+.modal-alert-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+  border: 1px solid rgba(232, 176, 100, 0.3);
+}
+
 .top-banner__tags {
   display: flex;
   flex-wrap: wrap;

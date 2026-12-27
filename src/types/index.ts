@@ -68,6 +68,28 @@ export interface HourlyPoint {
   uvIndex: number;
 }
 
+export interface WeatherAlert {
+  id: string;
+  phenomena: string; // e.g. 豪雨、大雨、低溫、陸上強風、濃霧
+  significance: string; // e.g. 特報、警報
+  county: string;
+  startTime?: string;
+  endTime?: string;
+  description?: string;
+  severity: 'warning' | 'advisory' | 'info';
+}
+
+export interface CwaStationReading {
+  name: string;
+  stationId?: string;
+  county: string;
+  distanceKm: number;
+  temp: number;
+  humidity: number;
+  windSpeed?: number;
+  obsTime?: string;
+}
+
 export interface WeatherSourceReading {
   id: string;
   name: string;
@@ -82,6 +104,9 @@ export interface WeatherSourceReading {
   weatherCode?: number;
   updatedAt?: string;
   errorMessage?: string;
+  stationName?: string;
+  stationDistanceKm?: number;
+  dataset?: string;
 }
 
 export interface DayForecastSummary {
@@ -120,6 +145,10 @@ export interface AggregatedWeather {
   confidence: number; // 0-100 agreement score across weather models
   tempSpread: number; // max difference across active models (°C)
   rainSpread: number; // max difference across active models (%)
+  isTaiwan?: boolean;
+  cwaActive?: boolean;
+  cwaStation?: CwaStationReading | null;
+  alerts?: WeatherAlert[];
 }
 
 export interface HolidayInfo {
@@ -229,6 +258,7 @@ export interface TopBannerNotification {
   accent: 'sky' | 'sun' | 'rain' | 'holiday' | 'cozy';
   mood?: CapybaraMood;
   weatherFx?: 'winter' | 'rain' | 'sun' | 'none';
+  alerts?: WeatherAlert[];
   isPreview?: boolean;
 }
 
@@ -252,10 +282,12 @@ export interface UserSettings {
   notifyOnOpenMorning: boolean;
   systemNotifyEnabled: boolean;
   sources: {
+    cwa?: boolean;
     ecmwf: boolean;
     jma: boolean;
     gfs: boolean;
     bestMatch: boolean;
     cwaApiKey: string;
+    cwaProxyUrl?: string;
   };
 }

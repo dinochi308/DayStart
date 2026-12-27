@@ -50,11 +50,13 @@ const DEFAULT_SETTINGS: UserSettings = {
   notifyOnOpenMorning: true,
   systemNotifyEnabled: false,
   sources: {
+    cwa: true,
     ecmwf: true,
     jma: true,
     gfs: true,
     bestMatch: true,
     cwaApiKey: '',
+    cwaProxyUrl: '',
   },
 };
 
@@ -93,11 +95,13 @@ export const App: React.FC = () => {
     }
   }, [
     settings.location,
+    settings.sources.cwa,
     settings.sources.ecmwf,
     settings.sources.jma,
     settings.sources.gfs,
     settings.sources.bestMatch,
     settings.sources.cwaApiKey,
+    settings.sources.cwaProxyUrl,
   ]);
 
   useEffect(() => {

@@ -94,6 +94,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const currentDesc = resolveWeatherDisplay(weather.current.weatherCode, weather.today.maxRainProb).label;
   const tomorrowDesc = resolveWeatherDisplay(weather.tomorrow.weatherCode, weather.tomorrow.maxRainProb).label;
   const okSources = weather.sources.filter((s) => s.status === 'ok').length;
+  const activeAlerts = weather.alerts ?? [];
   const upcoming = getUpcomingNotableHolidays(weather.today.date, 14).slice(0, 3);
   const tempSwing = weather.today.maxTemp - weather.today.minTemp;
 
@@ -158,7 +159,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
 
-        {/* Row 3: Multi-Source Consensus Pill + Refresh */}
+        {/* Row 3: Multi-Source Consensus Pill + Optional Alert Chip + Refresh */}
         <div className="hero-meta-right">
           <button type="button" className="source-trust-btn" onClick={onOpenSources}>
             <span className={`trust-dot ${weather.isFallback ? 'trust-dot--warn' : ''}`} />
@@ -169,6 +170,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 : `${okSources} 氣象源融合 · 一致度 ${weather.confidence}%`}
             </span>
           </button>
+          {activeAlerts.length > 0 && (
+            <button
+              type="button"
+              className="status-chip status-chip--amber"
+              style={{ cursor: 'pointer' }}
+              onClick={onOpenSources}
+              title="查看 CWA 天氣警特報詳情"
+            >
+              <Sparkles size={12} />
+              <span>{activeAlerts[0].phenomena}{activeAlerts[0].significance}</span>
+            </button>
+          )}
           <button
             type="button"
             className="source-trust-btn source-trust-btn--icon"

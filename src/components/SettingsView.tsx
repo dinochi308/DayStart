@@ -518,44 +518,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-panel settings-group">
           {(
             [
-              { key: 'ecmwf', label: 'ECMWF 歐洲中期天氣預報', desc: '全球公認高精準度主模型（基準權重 34%）' },
-              { key: 'jma', label: 'JMA 日本氣象廳數值模式', desc: '東亞與台灣周邊鋒面降雨掌握極佳（基準權重 30%）' },
-              { key: 'gfs', label: 'NOAA GFS 美國全球預報', desc: '補足大尺度系統與溫差變化（基準權重 18%）' },
-              { key: 'bestMatch', label: 'Open-Meteo 區域高解析融合', desc: '自動結合多網格地面觀測校正（基準權重 18%）' },
+              { key: 'cwa', label: 'CWA 中央氣象署（台灣地區）', desc: '鄉鎮預報＋即時測站校準＋警特報（5 源權重 30%）' },
+              { key: 'ecmwf', label: 'ECMWF 歐洲中期天氣預報', desc: '全球高精準度主模型（5 源 25% / 4 源 34%）' },
+              { key: 'jma', label: 'JMA 日本氣象廳數值模式', desc: '東亞與台灣周邊鋒面降雨掌握佳（5 源 20% / 4 源 30%）' },
+              { key: 'gfs', label: 'NOAA GFS 美國全球預報', desc: '補足大尺度系統與溫差變化（5 源 13% / 4 源 18%）' },
+              { key: 'bestMatch', label: 'Open-Meteo 區域高解析融合', desc: '自動結合多網格地面觀測校正（5 源 12% / 4 源 18%）' },
             ] as const
-          ).map((src) => (
-            <div key={src.key} className="settings-row">
-              <div className="settings-row__info">
-                <span className="settings-row__label">{src.label}</span>
-                <span className="settings-row__desc">{src.desc}</span>
+          ).map((src) => {
+            const isChecked = src.key === 'cwa' ? (settings.sources.cwa ?? true) : settings.sources[src.key];
+            return (
+              <div key={src.key} className="settings-row">
+                <div className="settings-row__info">
+                  <span className="settings-row__label">{src.label}</span>
+                  <span className="settings-row__desc">{src.desc}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isChecked}
+                  className={`apple-switch ${isChecked ? 'apple-switch--on' : ''}`}
+                  onClick={() =>
+                    onChange((prev) => ({
+                      ...prev,
+                      sources: {
+                        ...prev.sources,
+                        [src.key]: src.key === 'cwa' ? !(prev.sources.cwa ?? true) : !prev.sources[src.key],
+                      },
+                    }))
+                  }
+                >
+                  <span className="apple-switch__knob" />
+                </button>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.sources[src.key]}
-                className={`apple-switch ${settings.sources[src.key] ? 'apple-switch--on' : ''}`}
-                onClick={() =>
-                  onChange((prev) => ({
-                    ...prev,
-                    sources: { ...prev.sources, [src.key]: !prev.sources[src.key] },
-                  }))
-                }
-              >
-                <span className="apple-switch__knob" />
-              </button>
-            </div>
-          ))}
+            );
+          })}
 
           <div className="settings-row settings-row--stacked">
             <div className="settings-row__info">
               <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <KeyRound size={14} />
-                中央氣象署 CWA 授權碼（選填加強台灣在地準確度）
+                中央氣象署 CWA 代理網址 / 授權碼（啟用 5 方融合）
               </span>
               <span className="settings-row__desc">
-                貼上台灣中央氣象署開放資料免費授權碼後會自動加入多方融合。關閉單一模型或填入 CWA 授權碼後，系統會自動重新分配各來源的計算權重。
+                建議使用 Edge Function / Cloudflare Worker 代理端點管理 CWA_API_KEY（留空則讀取建置環境變數 VITE_CWA_PROXY_URL），或直接於下方填入個人免費授權碼（僅存於本機）。非台灣地區或 API 異常時會自動降級回 4 模型融合並重算權重。
               </span>
             </div>
+
+            <input
+              type="url"
+              className="glass-input"
+              placeholder="CWA Edge Proxy 網址（選填，例如 https://your-worker.workers.dev）"
+              value={settings.sources.cwaProxyUrl ?? ''}
+              onChange={(e) =>
+                onChange((prev) => ({
+                  ...prev,
+                  sources: { ...prev.sources, cwaProxyUrl: e.target.value },
+                }))
+              }
+            />
 
             <div style={{ display: 'flex', gap: 8, width: '100%' }}>
               <div className="password-field-wrap">

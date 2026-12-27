@@ -1,0 +1,6 @@
+name = "daystart-cwa-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Set secret before deploying:
+#   npx wrangler secret put CWA_API_KEY

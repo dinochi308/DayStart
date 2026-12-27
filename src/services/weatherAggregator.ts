@@ -7,6 +7,7 @@ import {
   WeatherSourceReading,
 } from '../types';
 import { addDays, formatDateKey } from '../data/taiwanHolidays';
+import { fetchCwaBundle, isTaiwanLocation } from './cwaService';
 
 interface RawModelSeries {
   id: string;
@@ -233,81 +234,6 @@ async function fetchOpenMeteoModel(
   };
 }
 
-/**
- * Optional Taiwan Central Weather Administration (中央氣象署 CWA) 36-hr forecast integration
- * when user provides their free CWA Open Data API key in Settings.
- */
-async function fetchCwaOptional(
-  location: CityLocation,
-  apiKey: string
-): Promise<WeatherSourceReading | null> {
-  const key = apiKey.trim();
-  if (!key) return null;
-
-  // Map common city names to CWA county names
-  const cwaName = location.name.replace('台', '臺');
-  const validCounties = [
-    '臺北市', '新北市', '桃園市', '臺中市', '臺南市', '高雄市',
-    '基隆市', '新竹市', '新竹縣', '苗栗縣', '彰化縣', '南投縣',
-    '雲林縣', '嘉義市', '嘉義縣', '屏東縣', '宜蘭縣', '花蓮縣',
-    '臺東縣', '澎湖縣', '金門縣', '連江縣',
-  ];
-  const matchedCounty = validCounties.find((c) => c === cwaName || cwaName.includes(c.slice(0, 2)));
-  if (!matchedCounty) {
-    return {
-      id: 'cwa',
-      name: '中央氣象署 CWA',
-      shortName: 'CWA 氣象署',
-      provider: '交通部中央氣象署',
-      status: 'error',
-      weight: 0.35,
-      errorMessage: '目前地點非台灣縣市',
-    };
-  }
-
-  try {
-    const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=${encodeURIComponent(
-      key
-    )}&locationName=${encodeURIComponent(matchedCounty)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    const loc = json?.records?.location?.[0];
-    if (!loc) throw new Error('無對應縣市資料');
-
-    const findEl = (name: string) =>
-      loc.weatherElement?.find((e: { elementName: string }) => e.elementName === name)?.time?.[0]?.parameter
-        ?.parameterName;
-
-    const maxT = num(findEl('MaxT'), 24);
-    const minT = num(findEl('MinT'), 18);
-    const pop = num(findEl('PoP'), 20);
-    return {
-      id: 'cwa',
-      name: '中央氣象署 CWA',
-      shortName: 'CWA 氣象署',
-      provider: '交通部中央氣象署',
-      status: 'ok',
-      weight: 0.35,
-      currentTemp: Number(((maxT + minT) / 2).toFixed(1)),
-      todayMax: maxT,
-      todayMin: minT,
-      maxRainProb: pop,
-      updatedAt: new Date().toISOString(),
-    };
-  } catch (err) {
-    return {
-      id: 'cwa',
-      name: '中央氣象署 CWA',
-      shortName: 'CWA 氣象署',
-      provider: '交通部中央氣象署',
-      status: 'error',
-      weight: 0.35,
-      errorMessage: err instanceof Error ? err.message : '無法連線 CWA',
-    };
-  }
-}
-
 async function fetchAirQuality(location: CityLocation): Promise<{ aqi: number | null; pm25: number | null }> {
   try {
     const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${location.lat}&longitude=${location.lon}&current=us_aqi,pm2_5&timezone=${encodeURIComponent(
@@ -331,13 +257,19 @@ function weightedAverage(items: Array<{ value: number; weight: number }>): numbe
   return items.reduce((s, i) => s + i.value * i.weight, 0) / totalW;
 }
 
-function blendRainProbability(items: Array<{ value: number; weight: number }>): number {
+/**
+ * Enhanced rain sensitivity blend:
+ * When CWA or any high-weight model (>= 0.20) predicts showers / >= 45% rain probability,
+ * increase upper-weighted sensitivity to prevent unexpected rainouts.
+ */
+function blendRainProbability(items: Array<{ value: number; weight: number; isHighPriority?: boolean }>): number {
   if (!items.length) return 0;
   const mean = weightedAverage(items);
   const maxVal = Math.max(...items.map((i) => i.value));
-  // Conservative upper-weighted blend when models disagree about showers
-  if (maxVal >= 45 && maxVal - mean >= 15) {
-    return Math.round(Math.min(100, mean * 0.62 + maxVal * 0.38));
+  const highPriorityRain = items.some((i) => i.isHighPriority && i.value >= 45);
+  if (highPriorityRain || (maxVal >= 45 && maxVal - mean >= 15)) {
+    const boostFactor = highPriorityRain ? 0.44 : 0.38;
+    return Math.round(Math.min(100, mean * (1 - boostFactor) + maxVal * boostFactor));
   }
   return Math.round(mean);
 }
@@ -448,7 +380,12 @@ export async function fetchAggregatedWeather(
 ): Promise<AggregatedWeather> {
   const todayKey = formatDateKey(new Date());
   const tomorrowKey = addDays(todayKey, 1);
+  const isTw = isTaiwanLocation(location);
+  const cwaEnabled = sourceConfig.cwa ?? true;
 
+  // Base weights for 4-model fallback (sum = 1.00)
+  // When Taiwan + CWA is valid, weights upgrade automatically to 5-source spec:
+  // CWA 30% + ECMWF 25% + JMA 20% + NOAA GFS 13% + Open-Meteo 12%
   const modelConfigs = [
     {
       id: 'ecmwf',
@@ -457,7 +394,8 @@ export async function fetchAggregatedWeather(
       shortName: 'ECMWF 歐洲模式',
       provider: 'ECMWF IFS 0.25°',
       modelParam: 'ecmwf_ifs025',
-      weight: 0.34,
+      weight4: 0.34,
+      weight5: 0.25,
     },
     {
       id: 'jma',
@@ -466,7 +404,8 @@ export async function fetchAggregatedWeather(
       shortName: 'JMA 日本氣象廳',
       provider: 'JMA Seamless',
       modelParam: 'jma_seamless',
-      weight: 0.30,
+      weight4: 0.30,
+      weight5: 0.20,
     },
     {
       id: 'gfs',
@@ -475,7 +414,8 @@ export async function fetchAggregatedWeather(
       shortName: 'NOAA GFS',
       provider: 'GFS Seamless',
       modelParam: 'gfs_seamless',
-      weight: 0.18,
+      weight4: 0.18,
+      weight5: 0.13,
     },
     {
       id: 'bestMatch',
@@ -484,47 +424,67 @@ export async function fetchAggregatedWeather(
       shortName: '區域高解析融合',
       provider: 'Open-Meteo Best Match',
       modelParam: undefined,
-      weight: 0.18,
+      weight4: 0.18,
+      weight5: 0.12,
     },
   ];
 
-  // Ensure at least one model is active
+  // Ensure at least one international model is active
   const activeConfigs = modelConfigs.filter((m) => m.enabled);
   const toQuery = activeConfigs.length ? activeConfigs : [modelConfigs[3]];
 
-  const [modelResults, aqiRes, cwaReading] = await Promise.all([
-    Promise.allSettled(toQuery.map((cfg) => fetchOpenMeteoModel(location, cfg, todayKey, tomorrowKey))),
+  const [modelResults, aqiRes, cwaResult] = await Promise.all([
+    Promise.allSettled(
+      toQuery.map((cfg) =>
+        fetchOpenMeteoModel(
+          location,
+          { id: cfg.id, name: cfg.name, shortName: cfg.shortName, provider: cfg.provider, modelParam: cfg.modelParam, weight: cfg.weight4 },
+          todayKey,
+          tomorrowKey
+        )
+      )
+    ),
     fetchAirQuality(location),
-    fetchCwaOptional(location, sourceConfig.cwaApiKey),
+    isTw && cwaEnabled
+      ? fetchCwaBundle(location, {
+          apiKey: sourceConfig.cwaApiKey,
+          proxyUrl: sourceConfig.cwaProxyUrl,
+        })
+      : Promise.resolve({ bundle: null, isTaiwan: isTw, error: !cwaEnabled ? '已手動關閉' : '非台灣地區（自動採用 4 模型融合）' }),
   ]);
 
-  const validModels: RawModelSeries[] = [];
-  const sourceReadings: WeatherSourceReading[] = [];
+  const cwaBundle = cwaResult.bundle;
+  const cwaActive = Boolean(isTw && cwaEnabled && cwaBundle);
+
+  // Build valid international model list using exact 5-source or 4-source base weights
+  const rawValidModels: RawModelSeries[] = [];
+  const rawSourceMap = new Map<string, WeatherSourceReading>();
 
   for (const cfg of modelConfigs) {
+    const baseW = cwaActive ? cfg.weight5 : cfg.weight4;
     if (!cfg.enabled && toQuery.every((q) => q.id !== cfg.id)) {
-      sourceReadings.push({
+      rawSourceMap.set(cfg.id, {
         id: cfg.id,
         name: cfg.name,
         shortName: cfg.shortName,
         provider: cfg.provider,
         status: 'disabled',
-        weight: cfg.weight,
+        weight: baseW,
       });
       continue;
     }
     const idx = toQuery.findIndex((q) => q.id === cfg.id);
     const settled = modelResults[idx];
     if (settled?.status === 'fulfilled') {
-      const m = settled.value;
-      validModels.push(m);
-      sourceReadings.push({
+      const m = { ...settled.value, weight: baseW };
+      rawValidModels.push(m);
+      rawSourceMap.set(cfg.id, {
         id: m.id,
         name: m.name,
         shortName: m.shortName,
         provider: m.provider,
         status: 'ok',
-        weight: m.weight,
+        weight: baseW,
         currentTemp: Number(m.currentTemp.toFixed(1)),
         todayMax: Math.round(m.todayMax),
         todayMin: Math.round(m.todayMin),
@@ -533,32 +493,96 @@ export async function fetchAggregatedWeather(
         updatedAt: new Date().toISOString(),
       });
     } else {
-      sourceReadings.push({
+      rawSourceMap.set(cfg.id, {
         id: cfg.id,
         name: cfg.name,
         shortName: cfg.shortName,
         provider: cfg.provider,
         status: 'error',
-        weight: cfg.weight,
+        weight: baseW,
         errorMessage: settled?.status === 'rejected' ? String(settled.reason?.message || '連線逾時') : '無回應',
       });
     }
   }
 
-  if (cwaReading) {
+  // Dynamically re-normalize active weights so total active weight strictly equals 100%
+  const cwaBaseWeight = 0.30;
+  const activeWeightSum =
+    rawValidModels.reduce((sum, m) => sum + m.weight, 0) + (cwaActive ? cwaBaseWeight : 0);
+
+  const normalizedModels: RawModelSeries[] =
+    activeWeightSum > 0
+      ? rawValidModels.map((m) => ({ ...m, weight: m.weight / activeWeightSum }))
+      : rawValidModels;
+
+  const cwaWeight = cwaActive && activeWeightSum > 0 ? cwaBaseWeight / activeWeightSum : cwaBaseWeight;
+
+  // Build ordered source readings (CWA FIRST on top when in Taiwan!)
+  const sourceReadings: WeatherSourceReading[] = [];
+  let cwaReading: WeatherSourceReading | null = null;
+
+  if (isTw) {
+    if (cwaActive && cwaBundle) {
+      const stationSuffix = cwaBundle.station
+        ? `（${cwaBundle.station.name} ${cwaBundle.station.distanceKm}km）`
+        : '';
+      cwaReading = {
+        id: 'cwa',
+        name: '交通部中央氣象署 (CWA)',
+        shortName: 'CWA 中央氣象署',
+        provider: `鄉鎮預報＋即時測站校準${stationSuffix}`,
+        status: 'ok',
+        weight: cwaWeight,
+        currentTemp: cwaBundle.currentTemp,
+        todayMax: cwaBundle.todayMax,
+        todayMin: cwaBundle.todayMin,
+        maxRainProb: cwaBundle.maxRainProb,
+        weatherCode: cwaBundle.weatherCode,
+        updatedAt: cwaBundle.updatedAt,
+        stationName: cwaBundle.station?.name,
+        stationDistanceKm: cwaBundle.station?.distanceKm,
+        dataset: cwaBundle.dataset,
+      };
+    } else {
+      cwaReading = {
+        id: 'cwa',
+        name: '交通部中央氣象署 (CWA)',
+        shortName: 'CWA 中央氣象署',
+        provider: '鄉鎮預報＋即時測站校準',
+        status: !cwaEnabled ? 'disabled' : 'error',
+        weight: 0.30,
+        errorMessage: cwaResult.error || '暫時無回應，已自動降級為 4 模型融合',
+      };
+    }
     sourceReadings.push(cwaReading);
   }
 
-  if (validModels.length === 0) {
-    return buildFallbackWeather(location, todayKey, tomorrowKey, sourceReadings);
+  for (const cfg of modelConfigs) {
+    const item = rawSourceMap.get(cfg.id);
+    if (!item) continue;
+    if (item.status === 'ok' && activeWeightSum > 0) {
+      sourceReadings.push({ ...item, weight: item.weight / activeWeightSum });
+    } else {
+      sourceReadings.push({ ...item, weight: cwaActive ? cfg.weight5 : cfg.weight4 });
+    }
   }
 
-  // Merge hourly data by timestamp across valid models
+  if (normalizedModels.length === 0) {
+    return {
+      ...buildFallbackWeather(location, todayKey, tomorrowKey, sourceReadings),
+      isTaiwan: isTw,
+      cwaActive: false,
+      cwaStation: null,
+      alerts: cwaBundle?.alerts ?? [],
+    };
+  }
+
+  // Merge hourly data by timestamp across valid international models
   const mergeHourlyForDate = (dateKey: string): HourlyPoint[] => {
     const out: HourlyPoint[] = [];
     for (let hour = 0; hour < 24; hour++) {
       const stamp = `${dateKey}T${String(hour).padStart(2, '0')}:00`;
-      const matches = validModels
+      const matches = normalizedModels
         .map((m) => ({ model: m, point: m.hourly.find((p) => p.time === stamp) }))
         .filter((x): x is { model: RawModelSeries; point: HourlyPoint } => Boolean(x.point));
 
@@ -571,7 +595,13 @@ export async function fetchAggregatedWeather(
         apparentTemp: Number(
           weightedAverage(matches.map((x) => ({ value: x.point.apparentTemp, weight: x.model.weight }))).toFixed(1)
         ),
-        precipProb: blendRainProbability(matches.map((x) => ({ value: x.point.precipProb, weight: x.model.weight }))),
+        precipProb: blendRainProbability(
+          matches.map((x) => ({
+            value: x.point.precipProb,
+            weight: x.model.weight,
+            isHighPriority: x.model.weight >= 0.2,
+          }))
+        ),
         precipMm: Number(
           weightedAverage(matches.map((x) => ({ value: x.point.precipMm, weight: x.model.weight }))).toFixed(2)
         ),
@@ -591,26 +621,35 @@ export async function fetchAggregatedWeather(
   const hourlyToday = mergeHourlyForDate(todayKey);
   const hourlyTomorrow = mergeHourlyForDate(tomorrowKey);
 
-  // Include optional valid CWA reading in daily summary consensus
-  const cwaValid = cwaReading?.status === 'ok' ? cwaReading : null;
+  const cwaValid = cwaActive && cwaReading?.status === 'ok' ? cwaReading : null;
 
   const todayMaxItems = [
-    ...validModels.map((m) => ({ value: m.todayMax, weight: m.weight })),
+    ...normalizedModels.map((m) => ({ value: m.todayMax, weight: m.weight })),
     ...(cwaValid?.todayMax !== undefined ? [{ value: cwaValid.todayMax, weight: cwaValid.weight }] : []),
   ];
   const todayMinItems = [
-    ...validModels.map((m) => ({ value: m.todayMin, weight: m.weight })),
+    ...normalizedModels.map((m) => ({ value: m.todayMin, weight: m.weight })),
     ...(cwaValid?.todayMin !== undefined ? [{ value: cwaValid.todayMin, weight: cwaValid.weight }] : []),
   ];
   const todayRainItems = [
-    ...validModels.map((m) => ({ value: m.todayMaxRain, weight: m.weight })),
-    ...(cwaValid?.maxRainProb !== undefined ? [{ value: cwaValid.maxRainProb, weight: cwaValid.weight }] : []),
+    ...normalizedModels.map((m) => ({
+      value: m.todayMaxRain,
+      weight: m.weight,
+      isHighPriority: m.weight >= 0.2,
+    })),
+    ...(cwaValid?.maxRainProb !== undefined
+      ? [{ value: cwaValid.maxRainProb, weight: cwaValid.weight, isHighPriority: true }]
+      : []),
+  ];
+  const todayCodeItems = [
+    ...normalizedModels.map((m) => ({ code: m.todayCode, weight: m.weight })),
+    ...(cwaValid?.weatherCode !== undefined ? [{ code: cwaValid.weatherCode, weight: cwaValid.weight }] : []),
   ];
 
-  const todayUvItems = validModels
+  const todayUvItems = normalizedModels
     .filter((m) => m.todayMaxUv !== null)
     .map((m) => ({ value: m.todayMaxUv as number, weight: m.weight }));
-  const tomorrowUvItems = validModels
+  const tomorrowUvItems = normalizedModels
     .filter((m) => m.tomorrowMaxUv !== null)
     .map((m) => ({ value: m.tomorrowMaxUv as number, weight: m.weight }));
 
@@ -620,44 +659,71 @@ export async function fetchAggregatedWeather(
     minTemp: Math.round(weightedAverage(todayMinItems)),
     maxRainProb: blendRainProbability(todayRainItems),
     totalPrecipMm: Number(
-      weightedAverage(validModels.map((m) => ({ value: m.todayPrecipMm, weight: m.weight }))).toFixed(1)
+      weightedAverage(normalizedModels.map((m) => ({ value: m.todayPrecipMm, weight: m.weight }))).toFixed(1)
     ),
-    weatherCode: pickConsensusWeatherCode(validModels.map((m) => ({ code: m.todayCode, weight: m.weight }))),
-    maxWindSpeed: Math.round(weightedAverage(validModels.map((m) => ({ value: m.todayMaxWind, weight: m.weight })))),
+    weatherCode: pickConsensusWeatherCode(todayCodeItems),
+    maxWindSpeed: Math.round(
+      weightedAverage([
+        ...normalizedModels.map((m) => ({ value: m.todayMaxWind, weight: m.weight })),
+        ...(cwaBundle?.windSpeed !== undefined ? [{ value: cwaBundle.windSpeed, weight: cwaWeight }] : []),
+      ])
+    ),
     maxUvIndex: Number((todayUvItems.length ? weightedAverage(todayUvItems) : 3).toFixed(1)),
-    sunrise: validModels.find((m) => m.sunrise)?.sunrise,
-    sunset: validModels.find((m) => m.sunset)?.sunset,
+    sunrise: normalizedModels.find((m) => m.sunrise)?.sunrise,
+    sunset: normalizedModels.find((m) => m.sunset)?.sunset,
   };
 
   const tomorrowSummary: DayForecastSummary = {
     date: tomorrowKey,
-    maxTemp: Math.round(weightedAverage(validModels.map((m) => ({ value: m.tomorrowMax, weight: m.weight })))),
-    minTemp: Math.round(weightedAverage(validModels.map((m) => ({ value: m.tomorrowMin, weight: m.weight })))),
-    maxRainProb: blendRainProbability(validModels.map((m) => ({ value: m.tomorrowMaxRain, weight: m.weight }))),
-    totalPrecipMm: Number(
-      weightedAverage(validModels.map((m) => ({ value: m.tomorrowPrecipMm, weight: m.weight }))).toFixed(1)
+    maxTemp: Math.round(weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowMax, weight: m.weight })))),
+    minTemp: Math.round(weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowMin, weight: m.weight })))),
+    maxRainProb: blendRainProbability(
+      normalizedModels.map((m) => ({
+        value: m.tomorrowMaxRain,
+        weight: m.weight,
+        isHighPriority: m.weight >= 0.2,
+      }))
     ),
-    weatherCode: pickConsensusWeatherCode(validModels.map((m) => ({ code: m.tomorrowCode, weight: m.weight }))),
-    maxWindSpeed: Math.round(weightedAverage(validModels.map((m) => ({ value: m.tomorrowMaxWind, weight: m.weight })))),
+    totalPrecipMm: Number(
+      weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowPrecipMm, weight: m.weight }))).toFixed(1)
+    ),
+    weatherCode: pickConsensusWeatherCode(normalizedModels.map((m) => ({ code: m.tomorrowCode, weight: m.weight }))),
+    maxWindSpeed: Math.round(weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowMaxWind, weight: m.weight })))),
     maxUvIndex: Number((tomorrowUvItems.length ? weightedAverage(tomorrowUvItems) : 3).toFixed(1)),
   };
 
-  const curTemp = Number(
-    weightedAverage(validModels.map((m) => ({ value: m.currentTemp, weight: m.weight }))).toFixed(1)
-  );
-  const curApparent = Number(
-    weightedAverage(validModels.map((m) => ({ value: m.apparentTemp, weight: m.weight }))).toFixed(1)
-  );
+  // Blend current temperature & humidity with nearest CWA automatic/manned weather station when valid
+  const curTempItems = [
+    ...normalizedModels.map((m) => ({ value: m.currentTemp, weight: m.weight })),
+    ...(cwaValid?.currentTemp !== undefined ? [{ value: cwaValid.currentTemp, weight: cwaValid.weight }] : []),
+  ];
+  const curHumidityItems = [
+    ...normalizedModels.map((m) => ({ value: m.humidity, weight: m.weight })),
+    ...(cwaBundle?.station?.humidity !== undefined
+      ? [{ value: cwaBundle.station.humidity, weight: cwaWeight }]
+      : []),
+  ];
+  const curWindItems = [
+    ...normalizedModels.map((m) => ({ value: m.windSpeed, weight: m.weight })),
+    ...(cwaBundle?.windSpeed !== undefined ? [{ value: cwaBundle.windSpeed, weight: cwaWeight }] : []),
+  ];
+  const curApparentItems = [
+    ...normalizedModels.map((m) => ({ value: m.apparentTemp, weight: m.weight })),
+    ...(cwaBundle?.apparentTemp !== undefined ? [{ value: cwaBundle.apparentTemp, weight: cwaWeight }] : []),
+  ];
+
+  const curTemp = Number(weightedAverage(curTempItems).toFixed(1));
+  const curApparent = Number(weightedAverage(curApparentItems).toFixed(1));
 
   // Measure cross-model consensus confidence
-  const allCurrentTemps = validModels.map((m) => m.currentTemp);
+  const allCurrentTemps = curTempItems.map((i) => i.value);
   const allRainProbs = todayRainItems.map((i) => i.value);
   const tempSpread = Number((Math.max(...allCurrentTemps) - Math.min(...allCurrentTemps)).toFixed(1));
   const rainSpread = Math.round(Math.max(...allRainProbs) - Math.min(...allRainProbs));
-  const sourceCountBonus = Math.min(10, (validModels.length + (cwaValid ? 1 : 0) - 1) * 3);
+  const sourceCountBonus = Math.min(12, (normalizedModels.length + (cwaValid ? 1 : 0) - 1) * 3);
   const confidence = Math.max(
     64,
-    Math.min(99, Math.round(92 + sourceCountBonus - tempSpread * 3.8 - rainSpread * 0.22))
+    Math.min(99, Math.round(91 + sourceCountBonus - tempSpread * 3.6 - rainSpread * 0.2))
   );
 
   const nowHour = new Date().getHours();
@@ -670,10 +736,14 @@ export async function fetchAggregatedWeather(
     current: {
       temp: curTemp,
       apparentTemp: curApparent,
-      humidity: Math.round(weightedAverage(validModels.map((m) => ({ value: m.humidity, weight: m.weight })))),
-      windSpeed: Number(weightedAverage(validModels.map((m) => ({ value: m.windSpeed, weight: m.weight }))).toFixed(1)),
-      weatherCode: pickConsensusWeatherCode(validModels.map((m) => ({ code: m.weatherCode, weight: m.weight }))),
-      isDay: validModels[0].isDay,
+      humidity: Math.round(weightedAverage(curHumidityItems)),
+      windSpeed: Number(weightedAverage(curWindItems).toFixed(1)),
+      weatherCode: pickConsensusWeatherCode(
+        cwaValid?.weatherCode !== undefined
+          ? [...normalizedModels.map((m) => ({ code: m.weatherCode, weight: m.weight })), { code: cwaValid.weatherCode, weight: cwaValid.weight }]
+          : normalizedModels.map((m) => ({ code: m.weatherCode, weight: m.weight }))
+      ),
+      isDay: normalizedModels[0].isDay,
       uvIndex: currentUv,
       aqi: aqiRes.aqi,
       pm25: aqiRes.pm25,
@@ -686,5 +756,9 @@ export async function fetchAggregatedWeather(
     confidence,
     tempSpread,
     rainSpread,
+    isTaiwan: isTw,
+    cwaActive: Boolean(cwaValid),
+    cwaStation: cwaBundle?.station ?? null,
+    alerts: cwaBundle?.alerts ?? [],
   };
 }

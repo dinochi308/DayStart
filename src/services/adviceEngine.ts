@@ -650,6 +650,7 @@ export function briefingToTopBanner(
     accent,
     mood,
     weatherFx,
+    alerts: weather.alerts && weather.alerts.length > 0 ? weather.alerts : undefined,
     isPreview,
   };
 }
