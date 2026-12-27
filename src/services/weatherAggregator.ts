@@ -31,8 +31,7 @@ interface RawModelSeries {
   todayCode: number;
   todayMaxWind: number;
   todayMaxUv: number | null;
-  sunrise?: string;
-  sunset?: string;
+  sunByDate: AggregatedWeather['sunByDate'];
   tomorrowMax: number;
   tomorrowMin: number;
   tomorrowMaxRain: number;
@@ -234,8 +233,9 @@ async function fetchOpenMeteoModel(
     todayCode: num(data.daily?.weather_code?.[todayIdx], num(data.current?.weather_code, 2)),
     todayMaxWind: num(data.daily?.wind_speed_10m_max?.[todayIdx], 15),
     todayMaxUv: nullableNum(data.daily?.uv_index_max?.[todayIdx]),
-    sunrise: data.daily?.sunrise?.[todayIdx],
-    sunset: data.daily?.sunset?.[todayIdx],
+    sunByDate: Object.fromEntries(dTimes.map((date, i) => [date, {
+      sunrise: data.daily?.sunrise?.[i], sunset: data.daily?.sunset?.[i],
+    }])),
     tomorrowMax: num(data.daily?.temperature_2m_max?.[tomorrowIdx], Math.max(...tomorrowTemps)),
     tomorrowMin: num(data.daily?.temperature_2m_min?.[tomorrowIdx], Math.min(...tomorrowTemps)),
     tomorrowMaxRain: Math.max(
@@ -566,6 +566,14 @@ export async function fetchAggregatedWeather(
   const hourlyToday = mergeHourlyForDate(todayKey);
   const hourlyTomorrow = mergeHourlyForDate(tomorrowKey);
   const hourlyAfterTomorrow = mergeHourlyForDate(addDays(tomorrowKey, 1));
+  const sunByDate: AggregatedWeather['sunByDate'] = {};
+  for (const model of normalizedModels) {
+    for (const [date, sun] of Object.entries(model.sunByDate)) {
+      const day = sunByDate[date] ??= {};
+      day.sunrise ??= sun.sunrise;
+      day.sunset ??= sun.sunset;
+    }
+  }
   // Calendar-day ranges stay distinct from the rolling CWA 24-hour window.
   const week: WeekDay[] = [];
   for (let offset = 0; offset < 7; offset++) {
@@ -631,12 +639,12 @@ export async function fetchAggregatedWeather(
       ])
     ),
     maxUvIndex: Number((todayUvItems.length ? weightedAverage(todayUvItems) : 3).toFixed(1)),
-    sunrise: normalizedModels.find((m) => m.sunrise)?.sunrise,
-    sunset: normalizedModels.find((m) => m.sunset)?.sunset,
+    ...sunByDate[todayKey],
   };
 
   const tomorrowSummary: DayForecastSummary = {
     date: tomorrowKey,
+    ...sunByDate[tomorrowKey],
     maxTemp: Math.round(weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowMax, weight: m.weight })))),
     minTemp: Math.round(weightedAverage(normalizedModels.map((m) => ({ value: m.tomorrowMin, weight: m.weight })))),
     maxRainProb: blendRainProbability(
@@ -711,6 +719,7 @@ export async function fetchAggregatedWeather(
     tomorrow: tomorrowSummary,
     hourlyToday,
     hourlyTomorrow,
+    sunByDate,
     hourlyAfterTomorrow,
     week,
     sources: sourceReadings,

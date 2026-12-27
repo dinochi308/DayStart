@@ -7,6 +7,18 @@ export const clock = (d: Date) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const at = (day: string, time: string) => new Date(day + 'T' + time + ':00');
 const minus = (date: Date, minutes: number) => new Date(date.getTime() - minutes * 60000);
 
+// Forecast timestamps and solar times share the city's local wall clock.
+export function isNightAt(weather: AggregatedWeather, stamp: string, current = false) {
+  const sun = weather.sunByDate[stamp.slice(0, 10)];
+  const time = stamp.slice(11, 16);
+  const rise = sun?.sunrise?.slice(11, 16);
+  const set = sun?.sunset?.slice(11, 16);
+  if (rise && time < rise || set && time >= set) return true;
+  if (rise && set) return false;
+  if (current) return !weather.current.isDay;
+  return time < (rise || '06:00') || time >= (set || '18:00');
+}
+
 export function workPlan(status: DayWorkStatus, settings: UserSettings) {
   const { date, shift } = status;
   if (status.isOffWork || (!shift && settings.workMode === 'shift')) return null;

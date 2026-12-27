@@ -1,19 +1,24 @@
 import React from 'react';
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, Snowflake, Sun } from 'lucide-react';
-import { HourlyPoint } from '../types';
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, CloudMoon, Moon, Snowflake, Sun } from 'lucide-react';
+import { AggregatedWeather, HourlyPoint } from '../types';
+import { isNightAt } from '../services/dayPlan';
 import { resolveWeatherDisplay, weatherCodeToZh } from '../services/weatherAggregator';
 
 interface HourlyChartProps {
   points: HourlyPoint[];
+  weather: AggregatedWeather;
+  now: string;
 }
 
-export function renderWeatherIcon(code: number, size = 18, rainProb?: number) {
+export function renderWeatherIcon(code: number, size = 18, rainProb?: number, night = false) {
   const { group } =
     rainProb !== undefined ? resolveWeatherDisplay(code, rainProb) : weatherCodeToZh(code);
   switch (group) {
     case 'clear':
+      if (night) return <Moon size={size} strokeWidth={1.8} style={{ color: 'var(--accent-blue)' }} />;
       return <Sun size={size} strokeWidth={1.8} style={{ color: 'var(--accent-amber)' }} />;
     case 'partly':
+      if (night) return <CloudMoon size={size} strokeWidth={1.8} style={{ color: 'var(--accent-blue)' }} />;
       return <CloudSun size={size} strokeWidth={1.8} style={{ color: 'var(--accent-amber)' }} />;
     case 'cloudy':
       return <Cloud size={size} strokeWidth={1.8} style={{ color: 'var(--ink-secondary)' }} />;
@@ -30,8 +35,8 @@ export function renderWeatherIcon(code: number, size = 18, rainProb?: number) {
   }
 }
 
-export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
-  const nowHour = new Date().getHours();
+export const HourlyChart: React.FC<HourlyChartProps> = ({ points, weather, now }) => {
+  const nowHour = Number(now.slice(11, 13));
   const items = points;
 
   if (!items.length) return null;
@@ -106,7 +111,7 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
               <span className="hour-col__time tabular">
                 {isNow ? '現在' : p.hour === 0 ? '明日 0時' : `${String(p.hour).padStart(2, '0')}:00`}
               </span>
-              {renderWeatherIcon(p.weatherCode, 18, p.precipProb)}
+              {renderWeatherIcon(p.weatherCode, 18, p.precipProb, isNow ? isNightAt(weather, now, true) : isNightAt(weather, p.time))}
               <span className="hour-col__rain tabular">
                 {p.precipProb >= 15 ? `${p.precipProb}%` : ''}
               </span>

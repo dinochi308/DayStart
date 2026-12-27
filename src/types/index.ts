@@ -131,6 +131,7 @@ export interface WeekDay {
 }
 
 export interface AggregatedWeather {
+  sunByDate: Record<string, Pick<DayForecastSummary, 'sunrise' | 'sunset'>>;
   week: WeekDay[];
   hourlyAfterTomorrow: HourlyPoint[];
   location: CityLocation;

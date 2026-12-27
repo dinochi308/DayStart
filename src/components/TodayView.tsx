@@ -19,6 +19,7 @@ import type { CwaBundle } from '../services/cwaService';
 import { resolveWeatherDisplay, weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { renderWeatherIcon } from './HourlyChart';
+import { clock, isNightAt } from '../services/dayPlan';
 import { Commute, Forecast, TomorrowList, type PlanProps } from './DayPlan';
 import { CapybaraMascot } from './CapybaraMascot';
 import { SeasonCard } from './SeasonCard';
@@ -135,7 +136,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
     );
   }
 
-  const now = new Date();
+  const now = planProps.now;
+  const night = isNightAt(weather, weather.today.date + 'T' + clock(now), true);
   const dateLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日 ${WEEKDAYS_ZH[now.getDay()]}`;
   const currentDesc = weatherCodeToZh(weather.current.weatherCode).label;
   const tomorrowDesc = resolveWeatherDisplay(weather.tomorrow.weatherCode, weather.tomorrow.maxRainProb).label;
@@ -192,7 +194,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <span className="hero-temp tabular">{Math.round(weather.current.temp)}°</span>
           <div className="hero-condition-col">
             <div className="hero-condition">
-              {renderWeatherIcon(weather.current.weatherCode, 22)}
+              {renderWeatherIcon(weather.current.weatherCode, 22, undefined, night)}
               <span>{currentDesc}</span>
             </div>
             <div className="hero-hilo tabular">
@@ -250,7 +252,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       >
         <div className="whisper-header">
           <div className="whisper-greeting">
-            {briefing.isNightMode ? (
+            {night ? (
               <Moon size={18} style={{ color: 'var(--accent-blue)' }} />
             ) : (
               <Sun size={18} style={{ color: 'var(--accent-amber)' }} />
@@ -357,7 +359,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           id="card-outfit"
           season={activeSeason}
           resolvedTone={resolvedTone}
-          cardIndex={2}
+          cardIndex={4}
           className={highlightedId === 'card-outfit' ? 'card-highlight-pulse' : ''}
         >
           <div className="card-kicker">
@@ -401,7 +403,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             id="card-umbrella"
             season={activeSeason}
             resolvedTone={resolvedTone}
-            cardIndex={3}
+            cardIndex={5}
             className={highlightedId === 'card-umbrella' ? 'card-highlight-pulse' : ''}
           >
             <div className="card-kicker">
@@ -422,7 +424,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             id="card-outing"
             season={activeSeason}
             resolvedTone={resolvedTone}
-            cardIndex={4}
+            cardIndex={6}
             className={briefing.isNightMode ? 'glass-card--night-muted' : ''}
           >
             <div className="card-kicker">
@@ -496,7 +498,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         id="card-tomorrow"
         season={activeSeason}
         resolvedTone={resolvedTone}
-        cardIndex={5}
+        cardIndex={7}
       >
         <div className="card-kicker">
           <span className="card-kicker__left">

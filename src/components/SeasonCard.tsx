@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { SeasonKey } from '../types';
+import { SnowCap } from './SnowCap';
 import { CausticTarget, causticsEngine } from '../services/causticsEngine';
 
 interface SeasonCardProps {
@@ -248,68 +249,6 @@ const AutumnCornerLeaves: React.FC<{ mirror: boolean; isDark: boolean }> = ({ mi
   </div>
 );
 
-/**
- * Winter 30px Thick Sculpted Rounded 3D Snow Cap
- * - Thickness: 30px, protruding upward above card top edge & wrapping left/right rounded corners
- * - Dark mode opacity: 0.90
- * - Even cards mirrored via transform: scaleX(-1)
- */
-const WinterSnowCap: React.FC<{ mirror: boolean; isDark: boolean }> = ({ mirror, isDark }) => {
-  const gradId = `snowCapGrad-${mirror ? 'm' : 'n'}-${isDark ? 'd' : 'l'}`;
-  const shadeId = `snowCapShade-${mirror ? 'm' : 'n'}-${isDark ? 'd' : 'l'}`;
-  return (
-    <svg
-      className={`winter-snow-cap ${mirror ? 'season-ornament--mirror' : ''}`}
-      viewBox="0 0 600 44"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={isDark ? '#eef4fa' : '#ffffff'} />
-          <stop offset="56%" stopColor={isDark ? '#dbe5f0' : '#f4f9fe'} />
-          <stop offset="100%" stopColor={isDark ? '#b8c8da' : '#d5e4f2'} />
-        </linearGradient>
-        <linearGradient id={shadeId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity={isDark ? '0.68' : '0.96'} />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      {/* Plump asymmetrical 3D rounded snow mound hugging left/right 24px corners and puffing upward */}
-      <path
-        d="M 2 34
-           C 0 21, 9 9, 26 7
-           C 54 4, 82 2, 118 5
-           C 156 8, 188 1, 232 3
-           C 278 5, 314 10, 358 6
-           C 402 2, 444 1, 488 6
-           C 526 10, 554 4, 576 8
-           C 591 11, 600 22, 598 35
-           C 595 40, 588 37, 583 31
-           C 574 22, 558 26, 536 27
-           C 510 28, 488 21, 456 24
-           C 424 27, 396 31, 360 25
-           C 324 19, 294 28, 254 27
-           C 214 26, 186 20, 146 25
-           C 108 30, 76 23, 44 26
-           C 24 28, 12 39, 5 39
-           C 2 39, 2 37, 2 34 Z"
-        fill={`url(#${gradId})`}
-      />
-
-      {/* Rounded 3D top specular highlight ridge */}
-      <path
-        d="M 24 12 C 88 7, 166 10, 234 8 C 304 6, 376 12, 450 8 C 508 5, 550 9, 578 14"
-        stroke={`url(#${shadeId})`}
-        strokeWidth="4.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  );
-};
-
 export const SeasonCard: React.FC<SeasonCardProps> = ({
   as = 'section',
   id,
@@ -349,7 +288,7 @@ export const SeasonCard: React.FC<SeasonCardProps> = ({
       {(season === 'autumn' || season === 'winter') && (
         <div className="season-card__ornament" aria-hidden="true">
           {season === 'autumn' && <AutumnCornerLeaves mirror={mirror} isDark={isDark} />}
-          {season === 'winter' && <WinterSnowCap mirror={mirror} isDark={isDark} />}
+          {season === 'winter' && <SnowCap mirror={mirror} dark={isDark} />}
         </div>
       )}
     </Tag>

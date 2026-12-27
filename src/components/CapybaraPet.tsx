@@ -181,19 +181,21 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     }, 620);
   };
 
-  // Measure the space beside the dock only when its layout changes, never per animation frame.
+  // Roam in the gutter outside the independently centered dock.
   useLayoutEffect(() => {
     if (!enabled) return;
-    const slot = document.querySelector('.pet-slot');
+    const dock = document.querySelector('.mobile-dock');
     const measure = () => {
-      const rect = slot?.getBoundingClientRect();
+      const rect = dock?.getBoundingClientRect();
       const mobile = rect && rect.width > 0;
-      const size = mobile ? 56 : window.innerWidth < 1236 ? 68 : 96;
+      const width = document.documentElement.clientWidth;
+      const size = mobile ? Math.min(54, Math.floor(width - rect.right - 12))
+        : window.innerWidth < 1236 ? 68 : 96;
       setPetSize(size);
-      const right = document.documentElement.clientWidth - size - 8;
+      const right = width - size - (mobile ? 5 : 8);
       const gutterStart = document.querySelector('.app-shell')?.getBoundingClientRect().right ?? right;
       bounds.current = mobile
-        ? { left: rect.left, right: rect.right - size, floor: rect.bottom - size }
+        ? { left: rect.right + 7, right, floor: rect.bottom - size }
         : { left: Math.min(gutterStart, right), right, floor: window.innerHeight - size - 12 };
       const p = physRef.current;
       if (dragRef.current.active) return;
@@ -203,7 +205,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     };
     measure();
     const observer = new ResizeObserver(measure);
-    if (slot) observer.observe(slot);
+    if (dock) observer.observe(dock);
     const shell = document.querySelector('.app-shell');
     if (shell) observer.observe(shell);
     window.addEventListener('resize', measure);
@@ -293,6 +295,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
 
         if (p.y >= floorY) {
           p.y = floorY;
+          p.x = Math.max(minX, Math.min(maxX, p.x));
           const impact = Math.min(1, Math.abs(p.vy) / 900);
           p.vy = 0;
           p.vx = 0;
@@ -444,8 +447,11 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     const floorY = getFloorY();
 
     if (d.moved) {
-      // Return to the reserved space even when released directly over a button.
-      if (p.x < bounds.current.left || p.x > bounds.current.right) p.vx = 0;
+      // Keep the landing clear of navigation buttons.
+      if (p.x < bounds.current.left || p.x > bounds.current.right) {
+        p.vx = 0;
+        p.x = Math.max(bounds.current.left, Math.min(bounds.current.right, p.x));
+      }
       if (p.y < floorY - 8) {
         p.state = 'falling';
         p.vx *= 0.4;
@@ -524,7 +530,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
             className="shimeji-speech"
             style={{
               transform: `translateX(-50%) scaleX(${shouldFlip ? -1 : 1})`,
-              left: Math.min(window.innerWidth - 110, Math.max(110, renderPos.x + petSize / 2)) - renderPos.x,
+              left: petSize / 2 + (shouldFlip ? -1 : 1) *
+                (Math.min(window.innerWidth - 110, Math.max(110, renderPos.x + petSize / 2)) - renderPos.x - petSize / 2),
             }}
           >
             {speech}

@@ -381,7 +381,6 @@ export const App: React.FC = () => {
 
       {/* ===== Mobile Floating Liquid Glass Bottom Dock ===== */}
       <div className="mobile-dock-wrap">
-        {(settings.desktopPetEnabled ?? true) && <div className="pet-slot" aria-hidden="true" />}
         <nav className="mobile-dock" aria-label="行動版導覽">
           {navItems.map((item) => (
             <button

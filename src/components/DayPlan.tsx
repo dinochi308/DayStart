@@ -3,7 +3,7 @@ import { CalendarCheck, Footprints, ArrowUpRight, ArrowDownLeft, Droplets } from
 import type { AggregatedWeather, DayWorkStatus, UserSettings } from '../types';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { addDays, formatDateKey, parseDateKey } from '../data/taiwanHolidays';
-import { clock, nextHours, pointAt, preparation, workPlan } from '../services/dayPlan';
+import { clock, isNightAt, nextHours, pointAt, preparation, workPlan } from '../services/dayPlan';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 
@@ -38,7 +38,7 @@ export function Commute({ plan, onSchedule }: { plan: PlanProps; onSchedule: () 
       const Icon = outbound ? ArrowUpRight : ArrowDownLeft;
       return <div key={+time + String(outbound)} className="trip">
         <span className="trip-label"><Icon size={15} />{day(time)}{outbound ? '出門' : '下班'} · {clock(time)}</span>
-        {point ? <><strong>{renderWeatherIcon(point.weatherCode, 19, point.precipProb)} {Math.round(point.temp)}°C</strong>
+        {point ? <><strong>{renderWeatherIcon(point.weatherCode, 19, point.precipProb, weather && isNightAt(weather, formatDateKey(time) + 'T' + clock(time)) || false)} {Math.round(point.temp)}°C</strong>
           <span><Droplets size={13} />降雨 {point.precipProb}%{point.precipProb > 40 && ' · 帶傘'}</span></> :
           <span>暫無此時段預報</span>}
       </div>;
@@ -96,7 +96,7 @@ export function Forecast({ weather, now }: { weather: AggregatedWeather; now: Da
       })}
       <p className="subtle-note plan-foot">各日降雨機率與高低溫 · 依曆日統計，與氣象署滾動 24 小時區間不同。</p>
     </> : <>
-      <HourlyChart points={hours} />
+      <HourlyChart points={hours} weather={weather} now={formatDateKey(now) + 'T' + clock(now)} />
       {hours.length < 24 && <p className="subtle-note">部分時段暫無預報</p>}
     </>}
   </>;

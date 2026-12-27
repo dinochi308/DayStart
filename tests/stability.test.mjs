@@ -9,7 +9,8 @@ const vite = await createServer({
 after(() => vite.close());
 const load = path => vite.ssrLoadModule('/src/' + path);
 const { notificationTime, isReminderDue, isShiftDue } = await load('hooks/useMorningScheduler.ts');
-const { workPlan, preparation, nextHours, pointAt, clock } = await load('services/dayPlan.ts');
+const { isNightAt, workPlan, preparation, nextHours, pointAt, clock } = await load('services/dayPlan.ts');
+const { renderWeatherIcon } = await load('components/HourlyChart.tsx');
 const { resolveDayWorkStatus, exportScheduleToICS } = await load('services/calendarService.ts');
 const { buildMorningBriefing, briefingToTopBanner } = await load('services/adviceEngine.ts');
 const { fetchAggregatedWeather, ForecastUnavailable } = await load('services/weatherAggregator.ts');
@@ -61,6 +62,25 @@ const model = {
   current: { temperature_2m: 24, weather_code: 0, is_day: 1 },
 };
 const sources = { cwa: false, bestMatch: true };
+test('依每日實際日落、次日日出切換晴天與多雲時晴圖示', async t => {
+  const weather = await forecast(t, { ...model, daily: { ...model.daily,
+    sunrise: [today + 'T06:30', tomorrow + 'T06:34'],
+    sunset: [today + 'T17:15', tomorrow + 'T17:16'] } });
+  assert.equal(isNightAt(weather, today + 'T17:14'), false);
+  assert.equal(isNightAt(weather, tomorrow + 'T17:15'), false);
+  assert.equal(isNightAt(weather, tomorrow + 'T06:34'), false);
+  for (const stamp of ['17:15','19:15','20:00','21:00','22:00','23:00'].map(h => today + 'T' + h)
+    .concat(tomorrow + 'T06:33')) {
+    assert.ok(isNightAt(weather, stamp, stamp.endsWith('19:15')), stamp);
+  }
+  for (const code of [0, 1, 2]) {
+    const icon = night => renderWeatherIcon(code, 18, 0, night).type.displayName;
+    assert.match(icon(true), /Moon/);
+    assert.match(icon(false), /Sun/);
+  }
+  assert.equal(renderWeatherIcon(61, 18, 80, true).type, renderWeatherIcon(61, 18, 80, false).type);
+});
+
 async function forecast(t, data = model) {
   t.mock.method(globalThis, 'fetch', async url => Response.json(
     url.includes('air-quality') ? { current: { us_aqi: null, pm2_5: null } } : data
