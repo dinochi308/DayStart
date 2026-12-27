@@ -39,16 +39,24 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points, weather, now }
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, pointerId: -1, startX: 0, startScrollLeft: 0 });
 
-  // 桌面滾輪 → 橫向捲動（原生 deltaX 留給觸控板雙指左右滑）
+  // 桌面滾輪 → 橫向捲動（僅在該區塊可捲動且「尚未到邊界」時才接手；
+  // 其餘情況（已到最左/最右、無橫向溢出、觸控板橫向雙指、縮放）一律放行，讓整頁正常上下捲動）
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      if (e.deltaY !== 0 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        e.preventDefault();
-        el.scrollLeft += e.deltaY;
-      }
+      if (e.ctrlKey) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 1) return;
+      // deltaX 主導（觸控板雙指左右滑）或無垂直滾動量 → 交給瀏覽器原生處理
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.deltaY === 0) return;
+      // 已到邊界且繼續往同一方向滾 → 不攔截，讓頁面照常上下捲動
+      if (e.deltaY > 0 && el.scrollLeft >= maxScroll - 0.5) return;
+      if (e.deltaY < 0 && el.scrollLeft <= 0.5) return;
+      e.preventDefault();
+      const next = Math.max(0, Math.min(maxScroll, el.scrollLeft + e.deltaY));
+      // instant：跟手不延遲，避免 CSS scroll-behavior: smooth 讓滾輪事件堆積
+      el.scrollTo({ left: next, behavior: 'instant' });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);

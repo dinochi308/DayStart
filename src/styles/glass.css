@@ -259,10 +259,11 @@
   box-sizing: border-box;
 }
 
+/* 注意：html/body 不可設 overscroll-behavior-y: contain（Chromium 會因此鎖死桌面滾輪整頁捲動）；
+   僅在手機端內層捲動容器 .app-shell 上設定。 */
 html {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
   background: var(--canvas-bg);
 }
 
@@ -278,7 +279,6 @@ body {
   overflow-x: hidden;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
 }
 
 body {
@@ -369,6 +369,17 @@ select:focus-visible {
   height: 100%;
   z-index: -5;
   pointer-events: none;
+}
+
+/* 切換天氣氛圍（晴天光束／多雲雲影…）時，特效層於 0.5s 內淡入，提供明確的切換回饋 */
+.weather-fx-canvas,
+.weather-fx-moonlight {
+  animation: weatherFxFadeIn 0.5s ease both;
+}
+
+@keyframes weatherFxFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ===== Global Translucent Frosted Glassmorphism (Section B Spec) ===== */

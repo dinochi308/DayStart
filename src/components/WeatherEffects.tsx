@@ -75,7 +75,8 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     weatherCode,
     weatherFxPreview
   );
-  const showMoonlight = night && mode === 'clear';
+  // 只有「即時自動」模式才在夜間晴天切換成月光；手動預覽「晴天光束」任何時段都顯示光束
+  const showMoonlight = night && mode === 'clear' && weatherFxPreview === 'auto';
 
   useEffect(() => {
     if (!enabled || showMoonlight) return;
@@ -158,17 +159,18 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       };
     });
 
-    // 3. Low-contrast soft drifting cloud shadows (cloudy / overcast / fog)
+    // 3. Large soft drifting cloud shadows (cloudy / overcast / fog) — 由左向右緩慢飄移，清楚可見的光暗流動
     const cloudTotal = isMobile ? 3 : 5;
     const clouds: CloudBand[] =
       mode === 'cloudy'
         ? Array.from({ length: cloudTotal }, (_, idx) => ({
-            x: (idx / cloudTotal) * (vw + 420) - 200,
-            y: vh * (0.06 + idx * 0.24 + (idx % 2) * 0.04),
-            rx: Math.max(220, vw * (0.24 + (idx % 3) * 0.09)),
-            ry: Math.max(70, vh * (0.08 + (idx % 2) * 0.05)),
-            speed: 0.16 + (idx % 3) * 0.09,
-            alpha: isDark ? 0.11 + (idx % 2) * 0.04 : 0.13 + (idx % 2) * 0.05,
+            x: (idx / cloudTotal) * (vw + 520) - 260 + (idx % 2) * 140,
+            y: vh * ((idx + 0.5) / cloudTotal) + (idx % 2 === 0 ? -vh * 0.04 : vh * 0.05),
+            rx: Math.max(260, vw * (0.3 + (idx % 3) * 0.1)),
+            ry: Math.max(95, vh * (0.11 + (idx % 2) * 0.07)),
+            // 速度為 px/秒，依實際時間推進（與幀率無關）；0.16~0.34 px/frame 的舊速度幾乎靜止
+            speed: 18 + (idx % 3) * 8,
+            alpha: isDark ? 0.24 + (idx % 2) * 0.06 : 0.3 + (idx % 2) * 0.07,
           }))
         : [];
 
@@ -187,6 +189,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         ? 50
         : 33;
     let lastDraw = -Infinity;
+    let lastCloudTick: number | null = null;
 
     const draw = (now: number) => {
       if (now - lastDraw < frameInterval) {
@@ -196,49 +199,57 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       lastDraw = now;
       ctx.clearRect(0, 0, vw, vh);
 
-      // ===== CLEAR / SUNNY: Diagonal Soft Sunbeams + Warm Breathing Glow =====
+      // ===== CLEAR / SUNNY: Diagonal Warm-Gold Sunbeams + Breathing Halo =====
       if (mode === 'clear') {
-        const pulse = 0.78 + 0.22 * Math.sin(now * 0.0009);
-        const sunX = vw * 0.86;
-        const sunY = -vh * 0.06;
+        // 緩慢呼吸：整體亮度在 0.8–1.0 間起伏
+        const pulse = 0.9 + 0.1 * Math.sin(now * 0.0011);
+        const sunX = vw * 0.88;
+        const sunY = -vh * 0.1;
 
-        // Warm corner sun halo
-        const haloR = Math.max(vw, vh) * 0.56;
+        // Warm corner sun halo (breathes slowly)
+        const haloR = Math.max(vw, vh) * 0.68;
         const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, haloR);
         halo.addColorStop(
           0,
-          isDark ? `rgba(246, 200, 128, ${0.14 * pulse})` : `rgba(255, 232, 166, ${0.34 * pulse})`
+          isDark ? `rgba(255, 208, 136, ${0.34 * pulse})` : `rgba(255, 234, 166, ${0.5 * pulse})`
         );
         halo.addColorStop(
-          0.45,
-          isDark ? `rgba(236, 178, 108, ${0.05 * pulse})` : `rgba(255, 224, 152, ${0.14 * pulse})`
+          0.42,
+          isDark ? `rgba(240, 182, 108, ${0.15 * pulse})` : `rgba(255, 224, 148, ${0.22 * pulse})`
         );
         halo.addColorStop(1, 'rgba(255, 224, 152, 0)');
         ctx.fillStyle = halo;
         ctx.fillRect(0, 0, vw, vh);
 
-        // 3 gentle diagonal sunbeam rays
+        // 4 diagonal warm-gold sunbeams from top-right: narrow shafts with gaps so each beam reads clearly,
+        // plus slow sway + lateral drift + breathing
         ctx.save();
         const rays = [
-          { angle: 0.42, spread: 0.13, sway: 0.015, strength: 1.0 },
-          { angle: 0.64, spread: 0.1, sway: -0.012, strength: 0.78 },
-          { angle: 0.86, spread: 0.12, sway: 0.01, strength: 0.62 },
+          { angle: 0.48, spread: 0.055, sway: 0.018, strength: 1.0, phase: 0 },
+          { angle: 0.66, spread: 0.04, sway: -0.014, strength: 0.86, phase: 1.7 },
+          { angle: 0.84, spread: 0.05, sway: 0.012, strength: 0.76, phase: 3.1 },
+          { angle: 1.02, spread: 0.036, sway: -0.01, strength: 0.62, phase: 4.4 },
         ];
-        const rayLen = Math.hypot(vw, vh) * 0.92;
+        const rayLen = Math.hypot(vw, vh) * 0.95;
         for (const r of rays) {
-          const a = r.angle + Math.sin(now * 0.00055) * r.sway;
-          const x1 = sunX - Math.cos(a - r.spread) * rayLen;
-          const y1 = sunY + Math.sin(a - r.spread) * rayLen;
-          const x2 = sunX - Math.cos(a + r.spread) * rayLen;
-          const y2 = sunY + Math.sin(a + r.spread) * rayLen;
-          const rg = ctx.createLinearGradient(sunX, sunY, (x1 + x2) / 2, (y1 + y2) / 2);
-          const peak = (isDark ? 0.075 : 0.16) * r.strength * pulse;
-          rg.addColorStop(0, `rgba(255, 240, 196, ${peak})`);
-          rg.addColorStop(0.65, `rgba(255, 234, 178, ${peak * 0.35})`);
-          rg.addColorStop(1, 'rgba(255, 234, 178, 0)');
+          const breathe = 0.72 + 0.28 * Math.sin(now * 0.0009 + r.phase);
+          const a = r.angle + Math.sin(now * 0.00045 + r.phase) * r.sway;
+          const sx = sunX + Math.sin(now * 0.0003 + r.phase) * vw * 0.012;
+          const sy = sunY;
+          const x1 = sx - Math.cos(a - r.spread) * rayLen;
+          const y1 = sy + Math.sin(a - r.spread) * rayLen;
+          const x2 = sx - Math.cos(a + r.spread) * rayLen;
+          const y2 = sy + Math.sin(a + r.spread) * rayLen;
+          const rg = ctx.createLinearGradient(sx, sy, (x1 + x2) / 2, (y1 + y2) / 2);
+          // 主光束峰值 ≥ 0.22（淺色 0.42、深色 0.30），確保隔著毛玻璃也看得出暖金光束
+          const peak = (isDark ? 0.3 : 0.42) * r.strength * breathe;
+          rg.addColorStop(0, `rgba(255, 244, 202, ${peak})`);
+          rg.addColorStop(0.45, `rgba(255, 238, 182, ${peak * 0.68})`);
+          rg.addColorStop(0.8, `rgba(255, 232, 170, ${peak * 0.24})`);
+          rg.addColorStop(1, 'rgba(255, 232, 170, 0)');
           ctx.fillStyle = rg;
           ctx.beginPath();
-          ctx.moveTo(sunX, sunY);
+          ctx.moveTo(sx, sy);
           ctx.lineTo(x1, y1);
           ctx.lineTo(x2, y2);
           ctx.closePath();
@@ -247,22 +258,30 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         ctx.restore();
       }
 
-      // ===== CLOUDY / OVERCAST: Slow Low-Contrast Soft Drifting Cloud Shadows =====
+      // ===== CLOUDY / OVERCAST: Large Soft Drifting Cloud Shadows =====
       if (mode === 'cloudy') {
+        const dt = lastCloudTick === null ? 0 : Math.min(0.12, (now - lastCloudTick) / 1000);
+        lastCloudTick = now;
         for (const c of clouds) {
-          c.x += c.speed;
+          c.x += c.speed * dt;
           if (c.x - c.rx > vw + 80) c.x = -c.rx - 80;
 
           ctx.save();
           ctx.translate(c.x, c.y);
           ctx.scale(1, c.ry / c.rx);
-          const cg = ctx.createRadialGradient(0, 0, c.rx * 0.08, 0, 0, c.rx);
+          const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, c.rx);
           if (isDark) {
-            cg.addColorStop(0, `rgba(176, 194, 216, ${c.alpha})`);
-            cg.addColorStop(1, 'rgba(176, 194, 216, 0)');
+            // 深色主題：淺灰藍雲霧團塊，在暗底上仍清楚可見
+            cg.addColorStop(0, `rgba(162, 182, 210, ${c.alpha})`);
+            cg.addColorStop(0.5, `rgba(162, 182, 210, ${c.alpha * 0.82})`);
+            cg.addColorStop(0.8, `rgba(162, 182, 210, ${c.alpha * 0.32})`);
+            cg.addColorStop(1, 'rgba(162, 182, 210, 0)');
           } else {
-            cg.addColorStop(0, `rgba(116, 134, 156, ${c.alpha})`);
-            cg.addColorStop(1, 'rgba(116, 134, 156, 0)');
+            // 淺色主題：大片深灰雲影，緩慢飄過造成明顯的光暗流動
+            cg.addColorStop(0, `rgba(84, 100, 124, ${c.alpha})`);
+            cg.addColorStop(0.5, `rgba(84, 100, 124, ${c.alpha * 0.82})`);
+            cg.addColorStop(0.8, `rgba(84, 100, 124, ${c.alpha * 0.32})`);
+            cg.addColorStop(1, 'rgba(84, 100, 124, 0)');
           }
           ctx.fillStyle = cg;
           ctx.beginPath();
@@ -406,7 +425,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
   if (!enabled) return null;
   if (showMoonlight) {
     return (
-      <div className="weather-fx-layer weather-fx-moonlight" aria-hidden="true">
+      <div key="moonlight" className="weather-fx-layer weather-fx-moonlight" aria-hidden="true">
         <div className="weather-fx-stars" />
       </div>
     );
@@ -414,6 +433,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
 
   return (
     <canvas
+      key={mode}
       ref={canvasRef}
       className="weather-fx-layer weather-fx-canvas"
       aria-hidden="true"
