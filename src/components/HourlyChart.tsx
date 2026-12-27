@@ -32,9 +32,7 @@ export function renderWeatherIcon(code: number, size = 18, rainProb?: number) {
 
 export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
   const nowHour = new Date().getHours();
-  // Show key daytime & evening hours cleanly (from 06:00–23:00, or all 24h if midnight)
-  const displayPoints = points.filter((p) => p.hour >= 6 && p.hour <= 23);
-  const items = displayPoints.length >= 6 ? displayPoints : points;
+  const items = points;
 
   if (!items.length) return null;
 
@@ -43,9 +41,9 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
   const maxT = Math.max(...temps);
   const span = Math.max(2, maxT - minT);
 
-  const svgW = 680;
-  const svgH = 74;
-  const padX = 24;
+  const svgW = items.length * 68 - 6;
+  const svgH = 68;
+  const padX = 31;
   const padY = 14;
 
   const coords = items.map((p, idx) => {
@@ -67,12 +65,13 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
   const areaD = `${pathD} L ${coords[coords.length - 1].x} ${svgH} L ${coords[0].x} ${svgH} Z`;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div className="forecast-scroll" tabIndex={0} aria-label="未來 24 小時逐時預報">
+    <div style={{ width: svgW }}>
       {/* Delicate Apple Temperature Ribbon SVG */}
       <svg
         viewBox={`0 0 ${svgW} ${svgH}`}
         style={{ width: '100%', height: 68, overflow: 'visible', display: 'block' }}
-        aria-label="今日溫度變化曲線"
+        aria-label="未來 24 小時氣溫曲線"
       >
         <defs>
           <linearGradient id="tempRibbonFill" x1="0" y1="0" x2="0" y2="1">
@@ -105,7 +104,7 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
           return (
             <div key={p.time} className={`hour-col ${isNow ? 'hour-col--now' : ''}`}>
               <span className="hour-col__time tabular">
-                {isNow ? '現在' : `${String(p.hour).padStart(2, '0')}:00`}
+                {isNow ? '現在' : p.hour === 0 ? '明日 0時' : `${String(p.hour).padStart(2, '0')}:00`}
               </span>
               {renderWeatherIcon(p.weatherCode, 18, p.precipProb)}
               <span className="hour-col__rain tabular">
@@ -116,6 +115,7 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points }) => {
           );
         })}
       </div>
+    </div>
     </div>
   );
 };

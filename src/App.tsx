@@ -101,6 +101,7 @@ export const App: React.FC = () => {
   // Read the live holiday cache again after sync, including overrides on the selected date.
   const todayStatus = resolveDayWorkStatus(todayKey, settings.workMode, shifts, events);
   const tomorrowStatus = resolveDayWorkStatus(tomorrowKey, settings.workMode, shifts, events);
+  const yesterdayStatus = resolveDayWorkStatus(addDays(todayKey, -1), settings.workMode, shifts, events);
 
   const briefing = weather
     ? buildMorningBriefing(weather, todayStatus, settings.coldSensitivity, settings.userName,
@@ -124,7 +125,9 @@ export const App: React.FC = () => {
   const { targetTimeToday } = useMorningScheduler({
     settings,
     now,
-    off: todayStatus.isOffWork,
+    today: todayStatus,
+    tomorrow: tomorrowStatus,
+    ready: calendarYear === year,
     weather: calendarYear === year && !loadingWeather ? weather : null,
     briefing,
     onEmitBanner: emitBanner,
@@ -335,6 +338,7 @@ export const App: React.FC = () => {
               weather={snapshot}
               partial={partial}
               dayStatus={todayStatus}
+              planProps={{ now, settings, yesterday: yesterdayStatus, today: todayStatus, tomorrow: tomorrowStatus, weather }}
               briefing={briefing}
               loading={loadingWeather}
               targetNotifyTime={targetTimeToday}

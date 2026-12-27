@@ -8,7 +8,8 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const load = path => vite.ssrLoadModule('/src/' + path);
-const { notificationTime, isReminderDue } = await load('hooks/useMorningScheduler.ts');
+const { notificationTime, isReminderDue, isShiftDue } = await load('hooks/useMorningScheduler.ts');
+const { workPlan, preparation, nextHours, pointAt, clock } = await load('services/dayPlan.ts');
 const { resolveDayWorkStatus, exportScheduleToICS } = await load('services/calendarService.ts');
 const { buildMorningBriefing, briefingToTopBanner } = await load('services/adviceEngine.ts');
 const { fetchAggregatedWeather, ForecastUnavailable } = await load('services/weatherAggregator.ts');
@@ -66,6 +67,49 @@ async function forecast(t, data = model) {
   ));
   return fetchAggregatedWeather(DEFAULT_CITY, sources);
 }
+
+test('班前提醒跨日、零提前時間、居家、排休與未排班', () => {
+  const day = '2026-12-12';
+  const settings = { workMode: 'shift' };
+  const early = workPlan(status(day, { code: 'morning', startTime: '00:30' }), settings);
+  assert.equal(+early.remind, +at('23:00'));
+  assert.equal(clock(early.leave), '00:00');
+  assert.ok(isShiftDue(at('23:00'), early));
+  assert.ok(!isShiftDue(at('22:59'), early));
+  assert.ok(!isShiftDue(at('23:16'), early));
+  const night = workPlan(status(day, { code: 'overnight' }), settings);
+  assert.equal(formatDateKey(night.finish), '2026-12-13');
+  assert.equal(clock(night.finish), '07:30');
+  const remote = workPlan(status(day, { code: 'remote' }), { ...settings, prepareMinutes: 0 });
+  assert.equal(+remote.remind, +remote.begin);
+  assert.ok(isShiftDue(new Date(+remote.begin + 500), remote));
+  assert.equal(workPlan(status(day, { code: 'off' }), settings), null);
+  assert.equal(workPlan(status(day), settings), null);
+  const work = resolveDayWorkStatus('2026-12-11', 'red-day-off', {}, []);
+  assert.equal(clock(workPlan(work, { workStart: '08:15', commuteMinutes: 45 }).remind), '06:30');
+});
+
+test('跨午夜的 24 個預報時段、後天通勤及七日資料缺值', async t => {
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const time = dates.slice(0, 3).flatMap(d => Array.from({ length: 24 }, (_, h) =>
+    d + 'T' + String(h).padStart(2, '0') + ':00'));
+  const w = await forecast(t, { ...model, hourly: { time, temperature_2m: time.map(() => 21) },
+    daily: { time: dates, temperature_2m_min: dates.map(() => 15), temperature_2m_max: dates.map(() => 28),
+      weather_code: dates.map(() => 2), precipitation_probability_max: [30, 80, 0, null, 40, 10, 20] } });
+  const hours = nextHours(w, new Date(today + 'T23:35'));
+  assert.equal(hours.length, 24);
+  assert.equal(hours[0].time, today + 'T23:00');
+  assert.equal(hours[23].time, tomorrow + 'T22:00');
+  assert.equal(pointAt(w, new Date(dates[2] + 'T07:30')).temp, 21);
+  assert.deepEqual(w.week.map(d => d.date), dates);
+  assert.equal(w.week[3].maxRainProb, null);
+  assert.equal(w.week[0].minTemp, 15);
+  const shift = status(tomorrow, { code: 'morning' });
+  shift.events.push({ id: '1', title: '開會', startTime: '11:00' });
+  const ids = preparation(shift, {}, w).map(i => i.id);
+  for (const id of ['alarm-07:00', 'bag', 'rain', 'event-1']) assert.ok(ids.includes(id), id);
+  assert.ok(!preparation(shift, {}, null).some(i => i.id === 'rain'));
+});
 
 test('週六與國定假日有早班時，日夜摘要及通知均尊重排班', async t => {
   const weather = await forecast(t);

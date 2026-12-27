@@ -4,7 +4,6 @@ import {
   CalendarHeart,
   ChevronRight,
   Compass,
-  Droplets,
   Home,
   Layers,
   Moon,
@@ -19,11 +18,13 @@ import { AggregatedWeather, DayWorkStatus, MorningBriefing, SeasonKey } from '..
 import type { CwaBundle } from '../services/cwaService';
 import { resolveWeatherDisplay, weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
-import { HourlyChart, renderWeatherIcon } from './HourlyChart';
+import { renderWeatherIcon } from './HourlyChart';
+import { Commute, Forecast, TomorrowList, type PlanProps } from './DayPlan';
 import { CapybaraMascot } from './CapybaraMascot';
 import { SeasonCard } from './SeasonCard';
 
 interface TodayViewProps {
+  planProps: PlanProps;
   weather: AggregatedWeather | null;
   briefing: MorningBriefing | null;
   loading: boolean;
@@ -42,7 +43,7 @@ interface TodayViewProps {
 const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
 export const TodayView: React.FC<TodayViewProps> = ({
-  weather,
+  weather, planProps,
   briefing,
   loading,
   targetNotifyTime,
@@ -112,6 +113,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <button type="button" className="secondary-btn" onClick={onGoSchedule}>
           <CalendarHeart size={15} /> 今日 · {dayStatus.reasonTitle} <ChevronRight size={14} />
         </button>
+        <Commute plan={{ ...planProps, weather: null }} onSchedule={onGoSchedule} />
+        <TomorrowList plan={{ ...planProps, weather: null }} />
       </SeasonCard>
     );
   }
@@ -297,26 +300,22 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </SeasonCard>
 
-      {/* ===== 3. Hourly Temperature & Rain Rhythm (Card 1 — Even Mirrored) ===== */}
+      <SeasonCard season={activeSeason} resolvedTone={resolvedTone} cardIndex={1}>
+        <Commute plan={planProps} onSchedule={onGoSchedule} />
+      </SeasonCard>
+
       <SeasonCard
         as="section"
         id="card-hourly"
         season={activeSeason}
         resolvedTone={resolvedTone}
-        cardIndex={1}
+        cardIndex={2}
       >
-        <div className="card-kicker">
-          <span className="card-kicker__left">
-            <Droplets size={15} style={{ color: 'var(--accent-blue)' }} />
-            今日氣溫變化與降雨節奏
-          </span>
-          <span className="subtle-note tabular">
-            {weather.today.sunrise ? `日出 ${weather.today.sunrise.slice(11, 16)}` : ''}
-            {weather.today.sunset ? ` · 日落 ${weather.today.sunset.slice(11, 16)}` : ''}
-          </span>
+        <Forecast weather={weather} now={planProps.now} />
+        <div className="subtle-note plan-foot tabular">
+          {weather.today.sunrise ? `日出 ${weather.today.sunrise.slice(11, 16)}` : ''}
+          {weather.today.sunset ? ` · 日落 ${weather.today.sunset.slice(11, 16)}` : ''}
         </div>
-
-        <HourlyChart points={weather.hourlyToday} />
 
         <div className="metrics-strip">
           <div className="metric-cell">
@@ -345,6 +344,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </span>
           </div>
         </div>
+      </SeasonCard>
+
+      <SeasonCard season={activeSeason} resolvedTone={resolvedTone} cardIndex={3}>
+        <TomorrowList plan={planProps} />
       </SeasonCard>
 
       {/* ===== 4. Core Bento Grid: Outfit (Card 2) + Umbrella (Card 3) & Outing (Card 4) ===== */}

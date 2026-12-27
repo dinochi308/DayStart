@@ -5,11 +5,13 @@ import {
   HourlyPoint,
   UserSettings,
   WeatherSourceReading,
+  WeekDay,
 } from '../types';
 import { addDays, formatDateKey } from '../data/taiwanHolidays';
 import { fetchCwaBundle, isTaiwanLocation } from './cwaService';
 
 interface RawModelSeries {
+  week: WeekDay[];
   id: string;
   name: string;
   shortName: string;
@@ -112,7 +114,7 @@ async function fetchOpenMeteoModel(
     latitude: String(location.lat),
     longitude: String(location.lon),
     timezone: location.timezone || 'auto',
-    forecast_days: '3',
+    forecast_days: '7',
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
     hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,relative_humidity_2m,uv_index',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset',
@@ -141,9 +143,10 @@ async function fetchOpenMeteoModel(
   const hUv: number[] = data.hourly.uv_index ?? [];
 
   const hourly: HourlyPoint[] = [];
+  const thirdDay = addDays(tomorrowKey, 1);
   for (let i = 0; i < hTimes.length; i++) {
     const t = hTimes[i];
-    if (!t.startsWith(todayKey) && !t.startsWith(tomorrowKey)) continue;
+    if (!t.startsWith(todayKey) && !t.startsWith(tomorrowKey) && !t.startsWith(thirdDay)) continue;
     const hour = Number(t.slice(11, 13));
     const temp = nullableNum(hTemp[i]);
     if (temp === null) continue;
@@ -182,6 +185,15 @@ async function fetchOpenMeteoModel(
 
   if (!todayHourly.length || !tomorrowHourly.length) throw new Error('缺少兩日有效氣溫');
   const dTimes: string[] = data.daily?.time ?? [];
+  const week: WeekDay[] = [];
+  dTimes.forEach((date, i) => {
+    const low = nullableNum(data.daily.temperature_2m_min?.[i]);
+    const high = nullableNum(data.daily.temperature_2m_max?.[i]);
+    const code = nullableNum(data.daily.weather_code?.[i]);
+    if (low === null || high === null || low > high || code === null) return;
+    week.push({ date, minTemp: low, maxTemp: high, weatherCode: code,
+      maxRainProb: nullableNum(data.daily.precipitation_probability_max?.[i]) });
+  });
   const todayIdx = dTimes.indexOf(todayKey);
   const tomorrowIdx = dTimes.indexOf(tomorrowKey);
 
@@ -197,6 +209,7 @@ async function fetchOpenMeteoModel(
 
   return {
     id: config.id,
+    week,
     name: config.name,
     shortName: config.shortName,
     provider: config.provider,
@@ -552,6 +565,23 @@ export async function fetchAggregatedWeather(
 
   const hourlyToday = mergeHourlyForDate(todayKey);
   const hourlyTomorrow = mergeHourlyForDate(tomorrowKey);
+  const hourlyAfterTomorrow = mergeHourlyForDate(addDays(tomorrowKey, 1));
+  // Calendar-day ranges stay distinct from the rolling CWA 24-hour window.
+  const week: WeekDay[] = [];
+  for (let offset = 0; offset < 7; offset++) {
+    const date = addDays(todayKey, offset);
+    const rows = normalizedModels.flatMap(model => {
+      const day = model.week.find(d => d.date === date);
+      return day ? [{ ...day, weight: model.weight }] : [];
+    });
+    if (!rows.length) continue;
+    const rain = rows.flatMap(r => r.maxRainProb == null ? [] : [{ value: r.maxRainProb, weight: r.weight }]);
+    const temp = (key: 'minTemp' | 'maxTemp') =>
+      Math.round(weightedAverage(rows.map(r => ({ value: r[key], weight: r.weight }))));
+    week.push({ date, minTemp: temp('minTemp'), maxTemp: temp('maxTemp'),
+      weatherCode: pickConsensusWeatherCode(rows.map(r => ({ code: r.weatherCode, weight: r.weight }))),
+      maxRainProb: rain.length ? blendRainProbability(rain) : null });
+  }
 
   const cwaValid = cwaActive && cwaReading?.status === 'ok' ? cwaReading : null;
 
@@ -681,6 +711,8 @@ export async function fetchAggregatedWeather(
     tomorrow: tomorrowSummary,
     hourlyToday,
     hourlyTomorrow,
+    hourlyAfterTomorrow,
+    week,
     sources: sourceReadings,
     confidence,
     tempSpread,

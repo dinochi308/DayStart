@@ -1358,6 +1358,70 @@ select:focus-visible {
 }
 
 /* Hourly Timeline */
+.plan-summary, .plan-foot {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  margin: 10px 0;
+}
+.plan-foot { margin-bottom: 0; font-size: 12px; }
+.travel-legs {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trip {
+  padding: 13px clamp(8px, 2vw, 16px);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border-subtle);
+  border-radius: 18px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.trip:only-child { grid-column: 1 / -1; }
+.trip > *, .prep label { display: flex; gap: 5px; align-items: center; }
+.trip svg { flex-shrink: 0; }
+.trip strong { font-size: 21px; color: var(--ink-primary); margin: 8px 0; }
+.prep label {
+  cursor: pointer;
+  border-top: 1px solid var(--glass-border-subtle);
+  padding: 10px 0;
+  min-height: 44px;
+  gap: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.prep input { width: 18px; height: 18px; flex: none; accent-color: var(--accent-blue); }
+.prep input:checked + span { color: var(--ink-secondary); text-decoration: line-through; }
+.forecast-toggle { display: flex; padding: 3px; }
+.forecast-toggle button { padding: 8px 12px; font-size: 13px; }
+.forecast-toggle [aria-pressed=true] {
+  background: var(--pill-active-bg);
+  box-shadow: var(--pill-active-shadow);
+  color: var(--ink-primary);
+}
+.week-row {
+  display: grid;
+  grid-template-columns: 2.4em 20px 3em 2.5em 1fr 2.5em;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  min-height: 41px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--glass-border-subtle);
+}
+.week-rain { color: var(--accent-blue); font-size: 12px; }
+.week-track { background: var(--glass-bg-subtle); height: 6px; border-radius: 6px; }
+.week-track i {
+  display: block;
+  position: relative;
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-blue), #efb16c);
+}
+.forecast-scroll { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+
 .hourly-scroll {
   display: flex;
   gap: 6px;

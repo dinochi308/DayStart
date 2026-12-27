@@ -256,6 +256,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row">
             <div className="settings-row__info">
+              <span className="settings-row__label">智慧排班提醒</span>
+              <span className="settings-row__desc">開啟每日提醒後，上班日改用班前提醒。依班表倒推通勤與準備時間，居家辦公免通勤。休假日沿用原設定。</span>
+            </div>
+            <button type="button" role="switch" aria-label="智慧排班提醒" aria-checked={!!settings.smartShifts}
+              className={`apple-switch ${settings.smartShifts ? 'apple-switch--on' : ''}`}
+              onClick={() => onChange(prev => ({ ...prev, smartShifts: !prev.smartShifts }))}>
+              <span className="apple-switch__knob" />
+            </button>
+          </div>
+          {(['commuteMinutes', 'prepareMinutes'] as const).map(key => (
+            <label className="settings-row" key={key}>
+              <span className="settings-row__label">{key === 'commuteMinutes' ? '單程通勤時間' : '出門前準備時間'}</span>
+              <select className="glass-input glass-input--compact" value={settings[key] ?? (key === 'commuteMinutes' ? 30 : 60)}
+                onChange={e => { const value = Number(e.target.value); onChange(prev => ({ ...prev, [key]: value })); }}>
+                {[0, 5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120].map(n => <option value={n} key={n}>{n} 分鐘</option>)}
+              </select>
+            </label>
+          ))}
+          {(['workStart', 'workEnd'] as const).map(key => (
+            <label className="settings-row" key={key}>
+              <span className="settings-row__label">見紅休 · 預設{key === 'workStart' ? '上班' : '下班'}時間</span>
+              <input type="time" className="glass-input glass-input--compact" value={settings[key] || (key === 'workStart' ? '09:00' : '18:00')}
+                onChange={e => { const value = e.target.value; onChange(prev => ({ ...prev, [key]: value })); }} />
+            </label>
+          ))}
+          <div className="settings-row">
+            <div className="settings-row__info">
               <span className="settings-row__label">平日早安通知時間</span>
               <span className="settings-row__desc">依裝置時間提醒，個人班表優先於假日</span>
             </div>

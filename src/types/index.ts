@@ -122,7 +122,17 @@ export interface DayForecastSummary {
   sunset?: string;
 }
 
+export interface WeekDay {
+  date: string;
+  minTemp: number;
+  maxTemp: number;
+  weatherCode: number;
+  maxRainProb: number | null;
+}
+
 export interface AggregatedWeather {
+  week: WeekDay[];
+  hourlyAfterTomorrow: HourlyPoint[];
   location: CityLocation;
   fetchedAt: string;
   isFallback: boolean;
@@ -263,6 +273,11 @@ export interface TopBannerNotification {
 }
 
 export interface UserSettings {
+  smartShifts?: boolean;
+  commuteMinutes?: number;
+  prepareMinutes?: number;
+  workStart?: string;
+  workEnd?: string;
   userName: string;
   mascotName?: string;
   location: CityLocation;

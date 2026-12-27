@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AggregatedWeather, MorningBriefing, TopBannerNotification, UserSettings } from '../types';
+import { AggregatedWeather, DayWorkStatus, MorningBriefing, TopBannerNotification, UserSettings } from '../types';
+import { clock, pointAt, workPlan } from '../services/dayPlan';
 import { briefingToTopBanner } from '../services/adviceEngine';
 import { fireSystemNotification } from '../services/notificationService';
 import { formatDateKey } from '../data/taiwanHolidays';
@@ -41,39 +42,63 @@ export function isReminderDue(now: Date, target: string, catchUp: boolean) {
   return late >= 0 && (late <= 15 || (catchUp && hour >= 5 && hour < 12 && hours >= 5));
 }
 
+export function isShiftDue(now: Date, shift: NonNullable<ReturnType<typeof workPlan>>) {
+  const late = now.getTime() - shift.remind.getTime();
+  return late >= 0 && late < 16 * 60000 && +now < +shift.begin + 60000;
+}
+
 interface UseMorningSchedulerProps {
   settings: UserSettings;
   now: Date;
-  off: boolean;
+  today: DayWorkStatus;
+  tomorrow: DayWorkStatus;
+  ready: boolean;
   weather: AggregatedWeather | null;
   briefing: MorningBriefing | null;
   onEmitBanner: (banner: TopBannerNotification) => void;
 }
 
 export function useMorningScheduler({
-  settings, now, off, weather, briefing, onEmitBanner,
+  settings, now, today, tomorrow, ready, weather, briefing, onEmitBanner,
 }: UseMorningSchedulerProps) {
-  const sent = useRef('');
-  const targetTimeToday = notificationTime(settings, off);
+  const sent = useRef(new Set<string>());
+  const scheduled = notificationTime(settings, today.isOffWork);
+  const plan = settings.smartShifts ? workPlan(today, settings) : null;
+  const next = settings.smartShifts ? workPlan(tomorrow, settings) : null;
+  const target = plan ? clock(plan.remind) : scheduled;
 
   useEffect(() => {
-    if (!settings.morningNotifyEnabled || !weather || weather.isFallback || !briefing) return;
-    const day = formatDateKey(now);
-    if (sent.current === day || briefing.dayStatus.date !== day) return;
-    if (!isReminderDue(now, targetTimeToday, settings.notifyOnOpenMorning && !document.hidden)) return;
-    if (document.hidden && !settings.systemNotifyEnabled) return;
-    try {
-      if (window.localStorage.getItem(LAST_NOTIFIED_DATE_KEY) === day) return;
-      window.localStorage.setItem(LAST_NOTIFIED_DATE_KEY, day);
-    } catch {
-      // In private browsing, still deliver at most once per open tab and day.
-    }
-    sent.current = day;
-    const banner = briefingToTopBanner(briefing, weather, false, settings.mascotName,
-      settings.weatherFxPreview, settings.seasonPreview === 'auto' ? undefined : settings.seasonPreview);
-    onEmitBanner(banner);
-    if (settings.systemNotifyEnabled) void fireSystemNotification(banner);
-  }, [now, weather, briefing, settings, targetTimeToday, onEmitBanner]);
+    if (!ready || !settings.morningNotifyEnabled || (document.hidden && !settings.systemNotifyEnabled)) return;
+    const deliver = (key: string, date: string, banner: TopBannerNotification) => {
+      if (sent.current.has(key + date)) return;
+      try {
+        if (window.localStorage.getItem(key) === date) return;
+        window.localStorage.setItem(key, date);
+      } catch { /* Still deduplicate in memory when storage is unavailable. */ }
+      sent.current.add(key + date);
+      onEmitBanner(banner);
+      if (settings.systemNotifyEnabled) void fireSystemNotification(banner);
+    };
 
-  return { targetTimeToday: settings.morningNotifyEnabled ? targetTimeToday : null };
+    for (const shift of [plan, next]) {
+      if (!shift || !isShiftDue(now, shift)) continue;
+      const leg = shift.remote ? '居家辦公' : clock(shift.leave) + ' 出門';
+      const points = weather && !shift.remote ? [pointAt(weather, shift.leave), pointAt(weather, shift.finish)] : [];
+      const rain = points.some(p => p && p.precipProb > 40);
+      deliver('daystart_last_shift_notice', shift.date, {
+        id: 'shift-' + shift.date, timestamp: clock(now), subtitle: '上班提醒 · ' + clock(now),
+        title: (shift.date === today.date ? '今天' : '明天') + ' · ' + shift.label + ' ' + clock(shift.begin),
+        body: leg + (points[0] ? '，出發時約 ' + Math.round(points[0].temp) + '°C' : '') +
+          (rain ? '，通勤有雨，記得帶傘。' : '，記得預留準備時間。'),
+        tags: [leg, '下班 ' + clock(shift.finish)], accent: rain ? 'rain' : 'sky', mood: 'commute',
+      });
+    }
+    if (plan || !weather || weather.isFallback || !briefing || briefing.dayStatus.date !== formatDateKey(now)) return;
+    if (!isReminderDue(now, scheduled, settings.notifyOnOpenMorning && !document.hidden)) return;
+    deliver(LAST_NOTIFIED_DATE_KEY, today.date, briefingToTopBanner(briefing, weather, false, settings.mascotName,
+      settings.weatherFxPreview, settings.seasonPreview === 'auto' ? undefined : settings.seasonPreview));
+  }, [now, today, ready, plan, next, weather, briefing, settings, scheduled, onEmitBanner]);
+
+  const prefix = plan && formatDateKey(plan.remind) !== today.date ? '昨晚 ' : '';
+  return { targetTimeToday: settings.morningNotifyEnabled ? prefix + target : null };
 }
