@@ -1502,6 +1502,14 @@ select:focus-visible {
   max-width: 100%;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+.forecast-scroll.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .forecast-scroll::-webkit-scrollbar {

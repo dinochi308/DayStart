@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSun, CloudMoon, Moon, Snowflake, Sun } from 'lucide-react';
 import { AggregatedWeather, HourlyPoint } from '../types';
 import { isNightAt } from '../services/dayPlan';
@@ -36,6 +36,56 @@ export function renderWeatherIcon(code: number, size = 18, rainProb?: number, ni
 }
 
 export const HourlyChart: React.FC<HourlyChartProps> = ({ points, weather, now }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef({ active: false, pointerId: -1, startX: 0, startScrollLeft: 0 });
+
+  // 桌面滾輪 → 橫向捲動（原生 deltaX 留給觸控板雙指左右滑）
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (e.deltaY !== 0 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [points.length]);
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d.active || e.pointerId !== d.pointerId) return;
+    d.active = false;
+    const el = e.currentTarget;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    el.classList.remove('is-dragging');
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // 觸控裝置維持原生滑動；僅滑鼠左鍵做拖曳捲動
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    const el = e.currentTarget;
+    if (el.scrollWidth <= el.clientWidth) return;
+    e.preventDefault();
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('is-dragging');
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d.active || e.pointerId !== d.pointerId) return;
+    e.preventDefault();
+    e.currentTarget.scrollLeft = d.startScrollLeft - (e.clientX - d.startX);
+  };
+
   const nowHour = Number(now.slice(11, 13));
   const items = points;
 
@@ -70,7 +120,17 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ points, weather, now }
   const areaD = `${pathD} L ${coords[coords.length - 1].x} ${svgH} L ${coords[0].x} ${svgH} Z`;
 
   return (
-    <div className="forecast-scroll" tabIndex={0} aria-label="未來 24 小時逐時預報">
+    <div
+      ref={scrollRef}
+      className="forecast-scroll"
+      tabIndex={0}
+      aria-label="未來 24 小時逐時預報"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerLeave={endDrag}
+    >
     <div style={{ width: svgW }}>
       {/* Delicate Apple Temperature Ribbon SVG */}
       <svg
