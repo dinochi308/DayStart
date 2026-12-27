@@ -59,7 +59,14 @@ async function fetchDataset(datasetId, apiKey, timeoutMs = 20000) {
   return res.json();
 }
 
-function parseTownshipForecasts(json) {
+// CWA may omit the offset on Taiwan local timestamps. The runner uses UTC.
+function forecastTime(value) {
+  if (typeof value !== 'string' || !value.trim()) return NaN;
+  const stamp = value.trim().replace(' ', 'T');
+  return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? stamp : stamp + '+08:00');
+}
+
+function parseTownshipForecasts(json, start, end) {
   const out = {};
   const groups = json?.records?.Locations ?? json?.records?.locations;
   if (!Array.isArray(groups) || !groups.length) return out;
@@ -81,23 +88,22 @@ function parseTownshipForecasts(json) {
       const elements = loc.WeatherElement ?? loc.weatherElement ?? [];
       if (!Array.isArray(elements) || !elements.length) continue;
 
-      const nowTwMs = Date.now();
-      const horizon24hMs = nowTwMs + 24 * 60 * 60 * 1000;
-      const readVals = (keys) => {
+      const readVals = (keys, temperature = false) => {
         const el = elements.find((e) => {
           const en = String(e.ElementName ?? e.elementName ?? '').trim();
-          return keys.some((k) => en === k || en.includes(k));
+          // A substring match for 溫度 or T would also accept 體感溫度 or AT.
+          return temperature ? keys.includes(en) : keys.some((k) => en === k || en.includes(k));
         });
         if (!el) return [];
         const times = el.Time ?? el.time ?? [];
         const windowItems = times.filter((t) => {
           const stamp = t.DataTime ?? t.StartTime ?? t.dataTime ?? t.startTime;
-          if (!stamp) return false;
-          const ms = Date.parse(stamp);
-          return Number.isFinite(ms) && ms >= nowTwMs - 3 * 60 * 60 * 1000 && ms <= horizon24hMs;
+          const ms = forecastTime(stamp);
+          if (ms >= start && ms < end) return true;
+          // Keep ongoing precipitation/weather periods, never earlier temperatures.
+          return !temperature && ms < start && forecastTime(t.EndTime ?? t.endTime) > start;
         });
-        const chosenTimes = windowItems.length >= 2 ? windowItems : times.slice(0, 24);
-        return chosenTimes.map((t) => {
+        return windowItems.map((t) => {
           const ev = (t.ElementValue ?? t.elementValue)?.[0] ?? {};
           return (
             ev.Temperature ??
@@ -111,7 +117,7 @@ function parseTownshipForecasts(json) {
         });
       };
 
-      const temps = readVals(['溫度', 'T']).map(toNum).filter((n) => n !== null);
+      const temps = readVals(['溫度', '氣溫', 'Temperature', 'T'], true).map(toNum).filter((n) => n !== null);
       const apps = readVals(['體感溫度', 'AT']).map(toNum).filter((n) => n !== null);
       const pops = readVals(['3小時降雨機率', 'PoP6h', 'PoP', '降雨機率']).map(toNum).filter((n) => n !== null);
       const winds = readVals(['風速', 'WS']).map(toNum).filter((n) => n !== null);
@@ -156,7 +162,7 @@ function parseTownshipForecasts(json) {
   return out;
 }
 
-function parseCounty36Hr(json) {
+function parseCounty36Hr(json, start, end) {
   const out = {};
   const locs = json?.records?.location;
   if (!Array.isArray(locs)) return out;
@@ -165,20 +171,26 @@ function parseCounty36Hr(json) {
     const county = normalizeCounty(loc.locationName ?? '');
     if (!VALID_TW_COUNTIES.includes(county)) continue;
     const els = loc.weatherElement ?? [];
-    const getVal = (name) =>
-      els.find((e) => e.elementName === name)?.time?.[0]?.parameter?.parameterName;
-
-    const maxT = toNum(getVal('MaxT'));
-    const minT = toNum(getVal('MinT'));
-    const pop = toNum(getVal('PoP'));
-    const wx = String(getVal('Wx') ?? '').trim();
-
-    if (maxT === null && minT === null) continue;
-    const hi = Math.round(maxT ?? (minT ?? 22) + 4);
-    const lo = Math.round(minT ?? hi - 4);
+    // A period's extrema cannot be attributed to just part of that period.
+    const getVals = (name) => (els.find(e => e.elementName === name)?.time ?? [])
+      .filter(t => {
+        const from = forecastTime(t.startTime);
+        const to = forecastTime(t.endTime);
+        return start <= from && from < to && to <= end;
+      })
+      .map(t => t.parameter?.parameterName);
+    const numbers = name => getVals(name).map(toNum).filter(n => n !== null);
+    const highs = numbers('MaxT');
+    const lows = numbers('MinT');
+    if (!highs.length || !lows.length) continue;
+    const hi = Math.round(Math.max(...highs));
+    const lo = Math.round(Math.min(...lows));
+    if (lo > hi) continue;
+    const pop = toNum(getVals('PoP')[0]);
+    const wx = String(getVals('Wx')[0] ?? '').trim();
     out[county] = {
-      todayMax: Math.max(hi, lo),
-      todayMin: Math.min(hi, lo),
+      todayMax: hi,
+      todayMin: lo,
       maxRainProb: pop !== null ? Math.round(pop) : 0,
       weatherLabel: wx,
       weatherCode: wx ? cwaTextToWmoCode(wx) : undefined,
@@ -283,16 +295,20 @@ async function main() {
     fetchDataset('W-C0033-001', apiKey, 15000),
   ]);
 
+  // Use one half-open window for every county and both forecast datasets.
+  const start = Date.now();
+  const end = start + 24 * 60 * 60 * 1000;
+  console.log(`Temperature window: [${new Date(start).toISOString()}, ${new Date(end).toISOString()})`);
   let counties = {};
   if (townshipRes.status === 'fulfilled') {
-    counties = parseTownshipForecasts(townshipRes.value);
+    counties = parseTownshipForecasts(townshipRes.value, start, end);
     console.log(`Parsed F-D0047-089 counties: ${Object.keys(counties).length}`);
   } else {
     console.warn(`F-D0047-089 failed: ${sanitizeError(townshipRes.reason)}`);
   }
 
   if (county36Res.status === 'fulfilled') {
-    const fb = parseCounty36Hr(county36Res.value);
+    const fb = parseCounty36Hr(county36Res.value, start, end);
     for (const [county, val] of Object.entries(fb)) {
       if (!counties[county]) {
         counties[county] = val;
@@ -330,7 +346,7 @@ async function main() {
 
   const payload = {
     schemaVersion: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(start).toISOString(),
     provider: '交通部中央氣象署',
     counties,
     stations,
