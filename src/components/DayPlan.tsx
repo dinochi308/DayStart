@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarCheck, Footprints, ArrowUpRight, ArrowDownLeft, Droplets } from 'lucide-react';
+import { CalendarCheck, Footprints, ArrowUpRight, ArrowDownLeft, Droplets, Plus, Check, X, Pencil } from 'lucide-react';
 import type { AggregatedWeather, DayWorkStatus, UserSettings } from '../types';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { addDays, formatDateKey, parseDateKey } from '../data/taiwanHolidays';
@@ -47,23 +47,246 @@ export function Commute({ plan, onSchedule }: { plan: PlanProps; onSchedule: () 
   </>;
 }
 
+interface PrepItem {
+  id: string;
+  text: string;
+}
+
+interface PrepStore {
+  date: string;
+  checked: string[];
+  custom: PrepItem[];
+  hidden: string[];
+  edits: Record<string, string>;
+}
+
+const EMPTY_PREP: PrepStore = { date: '', checked: [], custom: [], hidden: [], edits: {} };
+
+/** 讀取準備清單儲存（相容舊版 daystart_prep_v1 的勾選紀錄） */
+function loadPrepStore(): PrepStore {
+  try {
+    const raw = window.localStorage.getItem('daystart_prep_v2');
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<PrepStore>;
+      return {
+        date: typeof p.date === 'string' ? p.date : '',
+        checked: Array.isArray(p.checked) ? p.checked : [],
+        custom: Array.isArray(p.custom)
+          ? p.custom.filter((c): c is PrepItem => Boolean(c && typeof c.id === 'string' && typeof c.text === 'string'))
+          : [],
+        hidden: Array.isArray(p.hidden) ? p.hidden : [],
+        edits: p.edits && typeof p.edits === 'object' ? p.edits : {},
+      };
+    }
+    const legacy = window.localStorage.getItem('daystart_prep_v1');
+    if (legacy) {
+      const p = JSON.parse(legacy) as { date?: string; ids?: string[] };
+      return {
+        ...EMPTY_PREP,
+        date: typeof p.date === 'string' ? p.date : '',
+        checked: Array.isArray(p.ids) ? p.ids : [],
+      };
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return EMPTY_PREP;
+}
+
 export function TomorrowList({ plan }: { plan: PlanProps }) {
   const { tomorrow, settings, weather } = plan;
-  const items = preparation(tomorrow, settings, weather);
-  const [saved, save] = useLocalStorage<{ date: string; ids: string[] }>('daystart_prep_v1', { date: '', ids: [] });
-  const checked = saved.date === tomorrow.date ? saved.ids : [];
-  const count = items.filter(i => checked.includes(i.id)).length;
+  const [initialStore] = useState(loadPrepStore);
+  const [store, setStore] = useLocalStorage<PrepStore>('daystart_prep_v2', initialStore);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+
+  const current: PrepStore = store.date === tomorrow.date ? store : { ...EMPTY_PREP, date: tomorrow.date };
+  const update = (fn: (s: PrepStore) => PrepStore) => {
+    setStore({ ...fn(current), date: tomorrow.date });
+  };
+
+  const autoItems = preparation(tomorrow, settings, weather);
+  const defaultTexts = Array.from(
+    new Set((settings.defaultPrepItems ?? []).map((t) => t.trim()).filter(Boolean))
+  );
+  const items: PrepItem[] = [
+    ...autoItems,
+    ...defaultTexts
+      .filter((text) => !autoItems.some((a) => a.text === text))
+      .map((text) => ({ id: `default:${text}`, text })),
+    ...current.custom,
+  ]
+    .filter((item) => !current.hidden.includes(item.id))
+    .map((item) => ({ ...item, text: current.edits[item.id] ?? item.text }));
+
+  const count = items.filter((i) => current.checked.includes(i.id)).length;
+  const isCustom = (id: string) => id.startsWith('custom-');
+
+  const toggle = (id: string) => {
+    update((s) => ({
+      ...s,
+      checked: s.checked.includes(id) ? s.checked.filter((x) => x !== id) : [...s.checked, id],
+    }));
+  };
+
+  const submitAdd = () => {
+    const text = draft.trim();
+    if (!text) return;
+    const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    update((s) => ({ ...s, custom: [...s.custom, { id, text }] }));
+    setDraft('');
+    setAdding(false);
+  };
+
+  const removeItem = (item: PrepItem) => {
+    if (editingId === item.id) setEditingId(null);
+    update((s) => ({
+      ...s,
+      custom: s.custom.filter((c) => c.id !== item.id),
+      hidden: isCustom(item.id) ? s.hidden : Array.from(new Set([...s.hidden, item.id])),
+      checked: s.checked.filter((id) => id !== item.id),
+    }));
+  };
+
+  const startEdit = (item: PrepItem) => {
+    setAdding(false);
+    setEditingId(item.id);
+    setEditDraft(item.text);
+  };
+
+  const commitEdit = (item: PrepItem) => {
+    const text = editDraft.trim();
+    if (!text) {
+      setEditingId(null);
+      return;
+    }
+    update((s) => {
+      if (isCustom(item.id)) {
+        return { ...s, custom: s.custom.map((c) => (c.id === item.id ? { ...c, text } : c)) };
+      }
+      return { ...s, edits: { ...s.edits, [item.id]: text } };
+    });
+    setEditingId(null);
+  };
+
+  const handleEditKey = (e: React.KeyboardEvent<HTMLInputElement>, item: PrepItem) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitEdit(item);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setEditingId(null);
+    }
+  };
+
   return <div className="prep">
     <div className="card-kicker">
       <span className="card-kicker__left"><CalendarCheck size={16} /> 明日準備清單</span>
-      <span className="layer-pill tabular">{count === items.length ? '準備好了！' : count + ' / ' + items.length}</span>
+      <div className="prep-kicker-actions">
+        <span className="layer-pill tabular">{items.length > 0 && count === items.length ? '準備好了！' : count + ' / ' + items.length}</span>
+        <button
+          type="button"
+          className="layer-pill layer-pill--link prep-add-toggle"
+          aria-expanded={adding}
+          onClick={() => { setAdding((v) => !v); setDraft(''); setEditingId(null); }}
+        >
+          <Plus size={13} /> 新增
+        </button>
+      </div>
     </div>
     <p className="plan-summary">{tomorrow.date.slice(5).replace('-', '/')} · {tomorrow.reasonTitle}</p>
-    {items.map(item => <label key={item.id}>
-      <input type="checkbox" checked={checked.includes(item.id)} onChange={() => save({
-        date: tomorrow.date, ids: checked.includes(item.id) ? checked.filter(id => id !== item.id) : [...checked, item.id],
-      })} /><span>{item.text}</span>
-    </label>)}
+    {items.map((item) => {
+      const isChecked = current.checked.includes(item.id);
+      const isEditing = editingId === item.id;
+      return (
+        <div className={`prep-row${isEditing ? ' prep-row--editing' : ''}`} key={item.id}>
+          <input
+            type="checkbox"
+            className="prep-checkbox"
+            checked={isChecked}
+            aria-label={`勾選 ${item.text}`}
+            onChange={() => toggle(item.id)}
+          />
+          {isEditing ? (
+            <>
+              <input
+                type="text"
+                className="prep-text-input"
+                autoFocus
+                value={editDraft}
+                aria-label="編輯準備事項"
+                onChange={(e) => setEditDraft(e.target.value)}
+                onKeyDown={(e) => handleEditKey(e, item)}
+              />
+              <div className="prep-actions">
+                <button type="button" className="prep-icon-btn" aria-label="確認修改" title="確認" onClick={() => commitEdit(item)}>
+                  <Check size={14} />
+                </button>
+                <button type="button" className="prep-icon-btn" aria-label="取消修改" title="取消" onClick={() => setEditingId(null)}>
+                  <X size={14} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`prep-text${isChecked ? ' prep-text--done' : ''}`}
+                title="點擊編輯"
+                onClick={() => startEdit(item)}
+              >
+                {item.text}
+              </button>
+              <div className="prep-actions">
+                <button type="button" className="prep-icon-btn" aria-label={`編輯 ${item.text}`} title="編輯" onClick={() => startEdit(item)}>
+                  <Pencil size={13} />
+                </button>
+                <button type="button" className="prep-icon-btn" aria-label={`刪除 ${item.text}`} title="刪除" onClick={() => removeItem(item)}>
+                  <X size={14} />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      );
+    })}
+    {adding && (
+      <div className="prep-row prep-row--editing prep-row--adding">
+        <span className="prep-plus-mark" aria-hidden="true"><Plus size={14} /></span>
+        <input
+          type="text"
+          className="prep-text-input"
+          autoFocus
+          placeholder="新增準備事項，按 Enter 確認"
+          aria-label="新增準備事項"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submitAdd();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setAdding(false);
+              setDraft('');
+            }
+          }}
+        />
+        <div className="prep-actions">
+          <button type="button" className="prep-icon-btn" aria-label="確認新增" title="確認" disabled={!draft.trim()} onClick={submitAdd}>
+            <Check size={14} />
+          </button>
+          <button type="button" className="prep-icon-btn" aria-label="取消新增" title="取消" onClick={() => { setAdding(false); setDraft(''); }}>
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    )}
+    {!adding && items.length === 0 && (
+      <div className="subtle-note">清單目前是空的，點「＋ 新增」加入明天要準備的事項。</div>
+    )}
     {!weather && <div className="subtle-note">天氣恢復後會補上雨具與穿搭提醒。</div>}
   </div>;
 }

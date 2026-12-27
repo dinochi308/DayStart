@@ -1431,19 +1431,24 @@ select:focus-visible {
   color: var(--ink-secondary);
 }
 .trip:only-child { grid-column: 1 / -1; }
-.trip > *, .prep label { display: flex; gap: 5px; align-items: center; }
+.trip > * { display: flex; gap: 5px; align-items: center; }
 .trip svg { flex-shrink: 0; }
 .trip strong { font-size: 21px; color: var(--ink-primary); margin: 8px 0; }
-.prep label {
-  cursor: pointer;
-  border-top: 1px solid var(--glass-border-subtle);
-  padding: 10px 0;
-  min-height: 44px;
+
+/* 明日準備清單：可新增／行內編輯／刪除 */
+.prep-kicker-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.prep-add-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.prep-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  border-top: 1px solid var(--glass-border-subtle);
+  padding: 8px 0;
+  min-height: 44px;
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.prep input {
+.prep-checkbox {
   appearance: none;
   -webkit-appearance: none;
   display: grid;
@@ -1451,15 +1456,16 @@ select:focus-visible {
   width: 19px;
   height: 19px;
   flex: none;
+  margin: 0;
   border: 1.5px solid rgba(255, 255, 255, 0.35);
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
 }
-[data-tone="light"] .prep input:not(:checked) { border-color: rgba(56, 57, 66, .42); }
-.prep input:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 3px; }
-.prep input:checked { background: var(--accent-blue); border-color: var(--accent-blue); }
-.prep input:checked::after {
+[data-tone="light"] .prep-checkbox:not(:checked) { border-color: rgba(56, 57, 66, .42); }
+.prep-checkbox:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 3px; }
+.prep-checkbox:checked { background: var(--accent-blue); border-color: var(--accent-blue); }
+.prep-checkbox:checked::after {
   content: "";
   width: 5px;
   height: 10px;
@@ -1467,8 +1473,57 @@ select:focus-visible {
   border-width: 0 2px 2px 0;
   transform: translateY(-1px) rotate(45deg);
 }
-[data-tone="dark"] .prep input:checked::after { border-color: #20222a; }
-.prep input:checked + span { color: var(--ink-secondary); text-decoration: line-through; }
+[data-tone="dark"] .prep-checkbox:checked::after { border-color: #20222a; }
+.prep-text {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-primary);
+  cursor: text;
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+  transition: color 0.18s;
+}
+.prep-text:hover { color: var(--accent-blue); }
+.prep-text--done { color: var(--ink-secondary); text-decoration: line-through; }
+.prep-text--done:hover { color: var(--ink-secondary); }
+.prep-actions { display: flex; align-items: center; gap: 2px; flex: none; opacity: 0.55; transition: opacity 0.18s; }
+.prep-row:hover .prep-actions,
+.prep-row:focus-within .prep-actions { opacity: 1; }
+@media (hover: none) {
+  .prep-actions { opacity: 0.85; }
+}
+.prep-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  color: var(--ink-secondary);
+  transition: background 0.18s, color 0.18s;
+}
+.prep-icon-btn:hover { background: var(--glass-bg-strong); color: var(--ink-primary); }
+.prep-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.prep-text-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: var(--input-bg);
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+.prep-plus-mark { display: grid; place-items: center; width: 19px; flex: none; color: var(--ink-secondary); }
+/* 設定頁：預設準備清單管理 */
+.prep-defaults { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.prep-default-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.prep-default-input { flex: 1; min-width: 0; }
+.prep-default-add { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 .forecast-toggle { display: flex; padding: 3px; }
 .forecast-toggle button { padding: 8px 12px; font-size: 13px; }
 .forecast-toggle [aria-pressed=true] {
@@ -1496,7 +1551,7 @@ select:focus-visible {
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-blue), #efb16c);
 }
-/* 隱藏原生水平捲軸（Windows 白色捲軸與箭頭），保留滾輪／觸控板橫向滑動 */
+/* 隱藏原生水平捲軸（Windows 白色捲軸與箭頭），保留滾輪／觸控板橫向滑動；平滑捲動 */
 .forecast-scroll {
   overflow-x: auto;
   max-width: 100%;
@@ -1504,12 +1559,16 @@ select:focus-visible {
   -ms-overflow-style: none;
   cursor: grab;
   touch-action: pan-x pan-y;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 .forecast-scroll.is-dragging {
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
+  /* 拖曳跟手：暫時關閉平滑捲動，避免延遲拉扯 */
+  scroll-behavior: auto;
 }
 
 .forecast-scroll::-webkit-scrollbar {
@@ -1525,6 +1584,8 @@ select:focus-visible {
   padding: 4px 0 6px;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 .hourly-scroll::-webkit-scrollbar {
@@ -2773,6 +2834,11 @@ select:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   html {
+    scroll-behavior: auto;
+  }
+
+  .forecast-scroll,
+  .hourly-scroll {
     scroll-behavior: auto;
   }
 

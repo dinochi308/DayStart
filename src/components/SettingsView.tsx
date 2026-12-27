@@ -11,9 +11,11 @@ import {
   KeyRound,
   MapPin,
   Palette,
+  Plus,
   Smartphone,
   Sparkles,
   Thermometer,
+  Trash2,
 } from 'lucide-react';
 import {
   CapybaraMood,
@@ -178,6 +180,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showCwaKey, setShowCwaKey] = useState(false);
   // 卡比巴拉全造型圖鑑：預設收合，維持設定頁簡潔
   const [showGallery, setShowGallery] = useState(false);
+  const [newDefaultPrep, setNewDefaultPrep] = useState('');
+  const defaultPrepItems = settings.defaultPrepItems ?? [];
+
+  const updateDefaultPrep = (idx: number, text: string) => {
+    onChange((prev) => {
+      const list = [...(prev.defaultPrepItems ?? [])];
+      list[idx] = text;
+      return { ...prev, defaultPrepItems: list };
+    });
+  };
+
+  const removeDefaultPrep = (idx: number) => {
+    onChange((prev) => ({
+      ...prev,
+      defaultPrepItems: (prev.defaultPrepItems ?? []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const addDefaultPrep = () => {
+    const text = newDefaultPrep.trim();
+    if (!text) return;
+    onChange((prev) => ({ ...prev, defaultPrepItems: [...(prev.defaultPrepItems ?? []), text] }));
+    setNewDefaultPrep('');
+  };
   const [cwaStatus, setCwaStatus] = useState<{ kind: 'idle' | 'checking' | 'ok' | 'cleared' | 'warn'; text: string }>({
     kind: 'idle',
     text: '',
@@ -499,6 +525,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {item.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label">預設準備清單</span>
+              <span className="settings-row__desc">
+                每天自動出現在「明日準備清單」的固定項目（例如識別證、鑰匙、水壺）；當日卡片內仍可勾選、修改或隱藏
+              </span>
+            </div>
+            <div className="prep-defaults">
+              {defaultPrepItems.map((text, idx) => (
+                <div className="prep-default-row" key={idx}>
+                  <input
+                    type="text"
+                    className="glass-input prep-default-input"
+                    value={text}
+                    aria-label={`預設準備項目 ${idx + 1}`}
+                    placeholder="項目內容"
+                    onChange={(e) => updateDefaultPrep(idx, e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="prep-icon-btn"
+                    aria-label={`刪除預設項目 ${text || idx + 1}`}
+                    title="刪除"
+                    onClick={() => removeDefaultPrep(idx)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+              <div className="prep-default-row">
+                <input
+                  type="text"
+                  className="glass-input prep-default-input"
+                  placeholder="新增預設項目，例如：帶識別證"
+                  aria-label="新增預設準備項目"
+                  value={newDefaultPrep}
+                  onChange={(e) => setNewDefaultPrep(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addDefaultPrep();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="secondary-btn prep-default-add"
+                  disabled={!newDefaultPrep.trim()}
+                  onClick={addDefaultPrep}
+                >
+                  <Plus size={14} /> 新增
+                </button>
+              </div>
             </div>
           </div>
 

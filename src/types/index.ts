@@ -291,6 +291,8 @@ export interface UserSettings {
   desktopPetEnabled?: boolean;
   coldSensitivity: ColdSensitivity;
   workMode: WorkMode;
+  /** 每天自動出現在「明日準備清單」的固定自訂項目 */
+  defaultPrepItems?: string[];
   morningNotifyEnabled: boolean;
   weekdayNotifyTime: string; // HH:mm
   holidayNotifyTime: string; // HH:mm (sleep in a bit on red days!)
