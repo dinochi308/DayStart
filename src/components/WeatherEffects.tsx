@@ -9,6 +9,7 @@ interface WeatherEffectsProps {
   weatherCode: number;
   resolvedTone: 'light' | 'dark';
   weatherFxPreview: WeatherFxPreview;
+  night: boolean;
 }
 
 export function getCurrentSeason(date = new Date()): SeasonKey {
@@ -66,6 +67,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
   weatherCode,
   resolvedTone,
   weatherFxPreview,
+  night,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -73,9 +75,10 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     weatherCode,
     weatherFxPreview
   );
+  const showMoonlight = night && mode === 'clear';
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || showMoonlight) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -359,9 +362,16 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       motionMq?.removeEventListener?.('change', handleMotionChange);
     };
-  }, [enabled, mode, resolvedTone]);
+  }, [enabled, mode, resolvedTone, showMoonlight]);
 
   if (!enabled) return null;
+  if (showMoonlight) {
+    return (
+      <div className="weather-fx-layer weather-fx-moonlight" aria-hidden="true">
+        <div className="weather-fx-stars" />
+      </div>
+    );
+  }
 
   return (
     <canvas

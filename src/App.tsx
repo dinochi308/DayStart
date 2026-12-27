@@ -122,25 +122,14 @@ export const App: React.FC = () => {
     setBanner(next);
   }, []);
 
-  const { targetTimeToday } = useMorningScheduler({
-    settings,
-    now,
-    today: todayStatus,
-    tomorrow: tomorrowStatus,
-    ready: calendarYear === year,
-    weather: calendarYear === year && !loadingWeather ? weather : null,
-    briefing,
-    onEmitBanner: emitBanner,
-  });
-
   // Resolve visual glass tone (Auto adapts to real day/night cleanly)
   const resolvedTone: 'light' | 'dark' = useMemo(() => {
     if (settings.theme === 'light') return 'light';
     if (settings.theme === 'dark') return 'dark';
-    const hour = new Date().getHours();
+    const hour = now.getHours();
     const isDay = weather ? weather.current.isDay : hour >= 6 && hour < 18;
     return isDay ? 'light' : 'dark';
-  }, [settings.theme, weather]);
+  }, [settings.theme, weather, now]);
 
   const activePalette: DarkPalette = settings.darkPalette ?? 'warm-slate';
 
@@ -167,6 +156,14 @@ export const App: React.FC = () => {
     if (settings.effectPreview === 'heavy-storm') return 'storm';
     return 'auto';
   }, [settings.weatherFxPreview, settings.effectPreview]);
+
+  const { targetTimeToday } = useMorningScheduler({
+    settings, now, today: todayStatus, tomorrow: tomorrowStatus,
+    ready: calendarYear === year,
+    weather: calendarYear === year && !loadingWeather ? weather : null,
+    briefing, activeWeatherFxPreview, activeSeason,
+    onEmitBanner: emitBanner,
+  });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-tone', resolvedTone);
@@ -253,6 +250,7 @@ export const App: React.FC = () => {
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
         resolvedTone={resolvedTone}
+        night={now.getHours() >= 21 || now.getHours() < 5 || (settings.theme === 'auto' && resolvedTone === 'dark')}
         palette={activePalette}
         activeSeason={activeSeason}
         weatherEffectsEnabled={settings.weatherEffectsEnabled ?? true}
@@ -270,7 +268,7 @@ export const App: React.FC = () => {
         {/* ===== Minimalist Top Bar ===== */}
         <header className="app-header">
           <div className="brand-cluster">
-            <img src="./capy/icon.png" alt="DayStart 巴拉" className="brand-mark" />
+            <img src="./capy/icon.webp" alt="DayStart 巴拉" className="brand-mark" />
             <button
               type="button"
               className="glass-pill city-trigger"

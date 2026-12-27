@@ -121,7 +121,7 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
                   padding: '11px 13px',
                   borderRadius: 15,
                   background: active ? 'var(--accent-blue)' : 'var(--glass-bg-subtle)',
-                  color: active ? '#fff' : 'var(--ink-primary)',
+                  color: active ? 'var(--accent-ink)' : 'var(--ink-primary)',
                   border: active ? '1px solid transparent' : '1px solid var(--glass-border-subtle)',
                   display: 'flex',
                   flexDirection: 'column',

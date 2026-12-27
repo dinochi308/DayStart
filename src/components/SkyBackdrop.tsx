@@ -6,6 +6,7 @@ import { WeatherEffects } from './WeatherEffects';
 interface SkyBackdropProps {
   weatherCode: number;
   resolvedTone: 'light' | 'dark';
+  night: boolean;
   palette: DarkPalette;
   activeSeason: SeasonKey;
   weatherEffectsEnabled: boolean;
@@ -33,6 +34,7 @@ const DARK_PALETTE_SCRIM: Record<DarkPalette, string> = {
 export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
   weatherCode,
   resolvedTone,
+  night,
   palette,
   activeSeason,
   weatherEffectsEnabled,
@@ -60,6 +62,7 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
         enabled={weatherEffectsEnabled}
         weatherCode={weatherCode}
         resolvedTone={resolvedTone}
+        night={night}
         weatherFxPreview={weatherFxPreview}
       />
     </>

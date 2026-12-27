@@ -332,6 +332,31 @@ select:focus-visible {
 }
 
 /* ===== Independent Dynamic Weather Rendering Layer (z-index: -5, Above Bg & Below UI) ===== */
+.weather-fx-moonlight {
+  background: radial-gradient(ellipse at 83% 12%, rgba(218, 232, 255, .23),
+    rgba(173, 198, 242, .09) 16%, transparent 44%);
+}
+.weather-fx-stars {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 13% 15%, #e7efff 0, transparent 1.4px),
+    radial-gradient(circle at 32% 8%, #e7efff 0, transparent 1.2px),
+    radial-gradient(circle at 51% 21%, #e7efff 0, transparent 1.5px),
+    radial-gradient(circle at 66% 6%, #e7efff 0, transparent 1.1px),
+    radial-gradient(circle at 75% 25%, #e7efff 0, transparent 1.3px),
+    radial-gradient(circle at 92% 16%, #e7efff 0, transparent 1.5px),
+    radial-gradient(circle at 95% 34%, #e7efff 0, transparent 1.2px);
+  opacity: .34;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weather-fx-stars { animation: moonlight-twinkle 7s ease-in-out infinite alternate; }
+}
+@keyframes moonlight-twinkle {
+  from { opacity: .18; }
+  to { opacity: .5; }
+}
+
 .weather-fx-layer {
   position: fixed;
   inset: 0;

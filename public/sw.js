@@ -1,5 +1,5 @@
-const CACHE_NAME = 'daystart-shell-v24';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './capy/icon.png', './capy/capy-thermo.png'];
+const CACHE_NAME = 'daystart-shell-v25';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './capy/icon.webp'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

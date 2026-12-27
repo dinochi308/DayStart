@@ -1,7 +1,7 @@
 {
   "name": "DayStart 巴拉晨光",
   "short_name": "DayStart",
-  "description": "卡比巴拉小精靈陪伴的簡約 Apple 玻璃風格每日天氣、穿搭、紅休與行程助手",
+  "description": "卡比巴拉小精靈陪伴的簡約 Apple 玻璃風格每日天氣、穿搭、假日／節日與行程助手",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,9 +11,9 @@
   "lang": "zh-Hant",
   "icons": [
     {
-      "src": "./capy/icon.png",
+      "src": "./capy/icon.webp",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/webp",
       "purpose": "any maskable"
     }
   ]

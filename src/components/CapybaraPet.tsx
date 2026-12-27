@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 import { CapyAction, CapybaraMascot } from './CapybaraMascot';
@@ -120,14 +120,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   const bounds = useRef({ left: EDGE, right: window.innerWidth - petSize - EDGE, floor: window.innerHeight - petSize - EDGE });
   const getFloorY = () => bounds.current.floor;
 
-  const [renderPos, setRenderPos] = useState(() => ({
-    x: typeof window !== 'undefined' ? Math.max(24, window.innerWidth * 0.74) : 200,
-    y: typeof window !== 'undefined' ? getFloorY() : 500,
-    facing: -1 as -1 | 1,
-    swingDeg: 0,
-    squashX: 1,
-    squashY: 1,
-  }));
+  const petRef = useRef<HTMLDivElement>(null);
+  const speechRef = useRef<HTMLDivElement>(null);
 
   // Start calmly resting in a weather-appropriate pose (chill low-energy capybara!)
   const [petState, setPetState] = useState<PetState>('rest');
@@ -148,8 +142,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   }, [weather?.fetchedAt, isOffWork, hasTomorrowFestival]);
 
   const physRef = useRef({
-    x: renderPos.x,
-    y: renderPos.y,
+    x: Math.max(24, window.innerWidth * 0.74),
+    y: getFloorY(),
     vx: 0,
     vy: 0,
     facing: -1 as -1 | 1,
@@ -161,6 +155,23 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     stateEndAt: performance.now() + 7500,
     lastStepDustAt: 0,
   });
+
+  const paintPosition = useCallback(() => {
+    const element = petRef.current;
+    if (!element) return;
+    const { x, y, state, facing, swingDeg, squashX, squashY } = physRef.current;
+    const direction = state === 'walk' ? facing : 1;
+    element.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${swingDeg}deg) scale(${squashX * direction}, ${squashY})`;
+
+    const bubble = speechRef.current;
+    if (bubble) {
+      const center = x + petSize / 2;
+      const clampedCenter = Math.min(window.innerWidth - 110, Math.max(110, center));
+      bubble.style.left = `${petSize / 2 + direction * (clampedCenter - center)}px`;
+      bubble.style.transform = `translateX(-50%) scaleX(${direction})`;
+    }
+  }, [petSize]);
+  useLayoutEffect(paintPosition, [paintPosition, speech, petState]);
 
   const dragRef = useRef({
     active: false,
@@ -210,7 +221,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       if (dragRef.current.active) return;
       p.x = Math.max(bounds.current.left, Math.min(bounds.current.right, p.x));
       p.y = getFloorY();
-      setRenderPos(pos => ({ ...pos, x: p.x, y: p.y }));
+      paintPosition();
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -221,7 +232,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [enabled]);
+  }, [enabled, paintPosition]);
 
   // Calm, low-energy Shimeji Roaming + Gravity + Pendulum Loop
   useEffect(() => {
@@ -277,8 +288,11 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       const p = physRef.current;
       const { left: minX, right: maxX, floor: floorY } = bounds.current;
 
+      const wasSquashed = p.squashX !== 1 || p.squashY !== 1;
       p.squashX += (1 - p.squashX) * Math.min(1, dt * 11);
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 11);
+      if (Math.abs(p.squashX - 1) < 0.001) p.squashX = 1;
+      if (Math.abs(p.squashY - 1) < 0.001) p.squashY = 1;
 
       if (p.state === 'grabbed') {
         const targetDeg = Math.max(-34, Math.min(34, -p.vx * 0.05));
@@ -349,12 +363,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         }
       }
 
-      if (p.state !== 'rest' || Math.abs(p.squashX - 1) > 0.001 || Math.abs(p.squashY - 1) > 0.001) {
-        setRenderPos({
-          x: p.x, y: p.y, facing: p.facing, swingDeg: p.swingDeg,
-          squashX: p.squashX, squashY: p.squashY,
-        });
-      }
+      if (p.state !== 'rest' || wasSquashed) paintPosition();
 
       rafId = requestAnimationFrame(tick);
     };
@@ -380,7 +389,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       if (rafId) cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [enabled, petSize]);
+  }, [enabled, petSize, paintPosition]);
 
   if (!enabled) return null;
 
@@ -438,6 +447,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       d.lastX = e.clientX;
       d.lastY = e.clientY;
       d.lastTime = now;
+      paintPosition();
     }
   };
 
@@ -460,7 +470,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         p.vx = 0;
         p.x = Math.max(bounds.current.left, Math.min(bounds.current.right, p.x));
       }
-      if (p.y < floorY - 8) {
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && p.y < floorY - 8) {
         p.state = 'falling';
         p.vx *= 0.4;
         p.vy = Math.min(240, p.vy * 0.35);
@@ -469,19 +479,22 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         p.y = floorY;
         p.vx = 0;
         p.vy = 0;
-        p.squashX = 1.16;
-        p.squashY = 0.86;
+        p.squashX = 1;
+        p.squashY = 1;
         p.state = 'landed';
         p.stateEndAt = performance.now() + 1800;
         setPetState('landed');
       }
     } else {
       // Quick tap -> happy pet squish!
-      p.squashX = 1.14;
-      p.squashY = 0.88;
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        p.squashX = 1.14;
+        p.squashY = 0.88;
+      }
       setTapNonce((n) => n + 1);
       say(`${mName}：${PET_LINES[Math.floor(Math.random() * PET_LINES.length)]}`, 2200);
     }
+    paintPosition();
   };
 
   let mascotMood: CapybaraMood = restMood;
@@ -499,7 +512,6 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     mascotAction = 'happy';
   }
 
-  const shouldFlip = petState === 'walk' && renderPos.facing === -1;
   // CapybaraMascot pads the canvas by 3.5% per side. Move only the drawing,
   // keeping the hit area above the dock even for poses with transparent margins.
   const baseline = petState === 'rest' || petState === 'landed' ? poseBaseline[mascotMood] : undefined;
@@ -521,16 +533,12 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       ))}
 
       <div
+        ref={petRef}
         className={`shimeji-pet ${petState === 'grabbed' ? 'shimeji-pet--grabbed' : ''}`}
         style={{
           width: petSize,
           height: petSize,
           transformOrigin: petState === 'grabbed' ? 'center 22%' : 'center bottom',
-          transform: `translate3d(${renderPos.x}px, ${renderPos.y}px, 0) rotate(${renderPos.swingDeg.toFixed(
-            1
-          )}deg) scale(${(renderPos.squashX * (shouldFlip ? -1 : 1)).toFixed(3)}, ${renderPos.squashY.toFixed(
-            3
-          )})`,
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -540,12 +548,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       >
         {speech && (
           <div
+            ref={speechRef}
             className="shimeji-speech"
-            style={{
-              transform: `translateX(-50%) scaleX(${shouldFlip ? -1 : 1})`,
-              left: petSize / 2 + (shouldFlip ? -1 : 1) *
-                (Math.min(window.innerWidth - 110, Math.max(110, renderPos.x + petSize / 2)) - renderPos.x - petSize / 2),
-            }}
           >
             {speech}
           </div>

@@ -57,32 +57,32 @@ type MeshAnimMode = PoseKey | 'walk' | 'grabbed';
 
 // Complete library of 100%-original user-uploaded Capybara illustrations
 const POSES: Record<PoseKey, { src: string; alt: string }> = {
-  chill: { src: './capy/capy-chill.png', alt: '頂著橘子發呆的卡比巴拉' },
-  sleep: { src: './capy/capy-sleep.png', alt: '趴著睡覺的卡比巴拉' },
-  phone: { src: './capy/capy-phone.png', alt: '靠在抱枕上滑手機的卡比巴拉' },
-  onsen: { src: './capy/capy-onsen.png', alt: '在木桶裡泡溫泉的卡比巴拉' },
-  eat: { src: './capy/capy-eat.png', alt: '正在嚼嚼吃菜葉的卡比巴拉' },
-  blanket: { src: './capy/capy-blanket.png', alt: '裹著奶油毛毯的卡比巴拉' },
-  yawn: { src: './capy/capy-yawn.png', alt: '伸大懶腰打哈欠的卡比巴拉' },
-  'walk-stand': { src: './capy/capy-walk-stand.png', alt: '四腳漫步走路的卡比巴拉' },
-  'leaf-rain': { src: './capy/capy-leaf-rain.png', alt: '撐著荷葉雨傘的卡比巴拉' },
-  melt: { src: './capy/capy-melt.png', alt: '熱到融化吹小電扇的卡比巴拉' },
-  windy: { src: './capy/capy-windy.png', alt: '強風中護著頭上橘子的卡比巴拉' },
-  cocoa: { src: './capy/capy-cocoa.png', alt: '圍著紅條紋圍巾喝熱可可的卡比巴拉' },
-  puffer: { src: './capy/capy-puffer.png', alt: '穿著奶油羽絨外套保暖的卡比巴拉' },
-  sunbathe: { src: './capy/capy-sunbathe.png', alt: '戴墨鏡在野餐墊曬太陽的卡比巴拉' },
-  roll: { src: './capy/capy-roll.png', alt: '翻肚打滾撒嬌的卡比巴拉' },
-  thermo: { src: './capy/capy-thermo.png', alt: '拿著溫度計量溫差的卡比巴拉' },
-  floatie: { src: './capy/capy-floatie.png', alt: '在紅白泳圈上漂浮的卡比巴拉' },
-  mask: { src: './capy/capy-mask.png', alt: '戴著口罩防空污的卡比巴拉' },
-  'storm-box': { src: './capy/capy-storm-box.png', alt: '雷雨天躲在紙箱裡的卡比巴拉' },
-  rainbow: { src: './capy/capy-rainbow.png', alt: '在彩虹下賞花的卡比巴拉' },
-  autumn: { src: './capy/capy-autumn.png', alt: '戴毛帽吃烤地瓜的卡比巴拉' },
-  'bed-holiday': { src: './capy/capy-bed-holiday.png', alt: '放假日在被窩賴床的卡比巴拉' },
-  commute: { src: './capy/capy-commute.png', alt: '背著小背包準備出門的卡比巴拉' },
-  cafe: { src: './capy/capy-cafe.png', alt: '在咖啡廳喝熱咖啡配鬆餅的卡比巴拉' },
-  party: { src: './capy/capy-party.png', alt: '戴派對帽拿仙女棒慶祝節日的卡比巴拉' },
-  'notify-bell': { src: './capy/capy-notify-bell.png', alt: '趴在上方通知條上搖鈴鐺的卡比巴拉' },
+  chill: { src: './capy/capy-chill.webp', alt: '頂著橘子發呆的卡比巴拉' },
+  sleep: { src: './capy/capy-sleep.webp', alt: '趴著睡覺的卡比巴拉' },
+  phone: { src: './capy/capy-phone.webp', alt: '靠在抱枕上滑手機的卡比巴拉' },
+  onsen: { src: './capy/capy-onsen.webp', alt: '在木桶裡泡溫泉的卡比巴拉' },
+  eat: { src: './capy/capy-eat.webp', alt: '正在嚼嚼吃菜葉的卡比巴拉' },
+  blanket: { src: './capy/capy-blanket.webp', alt: '裹著奶油毛毯的卡比巴拉' },
+  yawn: { src: './capy/capy-yawn.webp', alt: '伸大懶腰打哈欠的卡比巴拉' },
+  'walk-stand': { src: './capy/capy-walk-stand.webp', alt: '四腳漫步走路的卡比巴拉' },
+  'leaf-rain': { src: './capy/capy-leaf-rain.webp', alt: '撐著荷葉雨傘的卡比巴拉' },
+  melt: { src: './capy/capy-melt.webp', alt: '熱到融化吹小電扇的卡比巴拉' },
+  windy: { src: './capy/capy-windy.webp', alt: '強風中護著頭上橘子的卡比巴拉' },
+  cocoa: { src: './capy/capy-cocoa.webp', alt: '圍著紅條紋圍巾喝熱可可的卡比巴拉' },
+  puffer: { src: './capy/capy-puffer.webp', alt: '穿著奶油羽絨外套保暖的卡比巴拉' },
+  sunbathe: { src: './capy/capy-sunbathe.webp', alt: '戴墨鏡在野餐墊曬太陽的卡比巴拉' },
+  roll: { src: './capy/capy-roll.webp', alt: '翻肚打滾撒嬌的卡比巴拉' },
+  thermo: { src: './capy/capy-thermo.webp', alt: '拿著溫度計量溫差的卡比巴拉' },
+  floatie: { src: './capy/capy-floatie.webp', alt: '在紅白泳圈上漂浮的卡比巴拉' },
+  mask: { src: './capy/capy-mask.webp', alt: '戴著口罩防空污的卡比巴拉' },
+  'storm-box': { src: './capy/capy-storm-box.webp', alt: '雷雨天躲在紙箱裡的卡比巴拉' },
+  rainbow: { src: './capy/capy-rainbow.webp', alt: '在彩虹下賞花的卡比巴拉' },
+  autumn: { src: './capy/capy-autumn.webp', alt: '戴毛帽吃烤地瓜的卡比巴拉' },
+  'bed-holiday': { src: './capy/capy-bed-holiday.webp', alt: '放假日在被窩賴床的卡比巴拉' },
+  commute: { src: './capy/capy-commute.webp', alt: '背著小背包準備出門的卡比巴拉' },
+  cafe: { src: './capy/capy-cafe.webp', alt: '在咖啡廳喝熱咖啡配鬆餅的卡比巴拉' },
+  party: { src: './capy/capy-party.webp', alt: '戴派對帽拿仙女棒慶祝節日的卡比巴拉' },
+  'notify-bell': { src: './capy/capy-notify-bell.webp', alt: '趴在上方通知條上搖鈴鐺的卡比巴拉' },
 };
 
 function moodToPoseKey(mood: CapybaraMood): PoseKey {
@@ -140,28 +140,22 @@ function moodToPoseKey(mood: CapybaraMood): PoseKey {
   }
 }
 
-const imgCache = new Map<string, HTMLImageElement>();
+const imgCache = new Map<string, Promise<HTMLImageElement>>();
 
 function loadCachedImage(src: string): Promise<HTMLImageElement> {
   const existing = imgCache.get(src);
-  if (existing && existing.complete && existing.naturalWidth > 0) {
-    return Promise.resolve(existing);
-  }
-  return new Promise((resolve, reject) => {
-    const img = existing ?? new Image();
-    img.onload = () => {
-      imgCache.set(src, img);
-      resolve(img);
-    };
+  if (existing) return existing;
+  const pending = new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
     img.onerror = reject;
-    if (!existing) img.src = src;
+    img.src = src;
+  }).catch(error => {
+    imgCache.delete(src);
+    throw error;
   });
-}
-
-if (typeof window !== 'undefined') {
-  Object.values(POSES).forEach((pose) => {
-    loadCachedImage(pose.src).catch(() => undefined);
-  });
+  imgCache.set(src, pending);
+  return pending;
 }
 
 export function resolveCapybaraMood(
@@ -328,7 +322,7 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         badge: `${n} 靠枕滑手機盯氣象中 📱`,
         petLines: [
           `靠在抱枕上幫你把多方氣象和班表都滑過一遍囉 📱✨`,
-          `有紅休或節日我都會提早從螢幕上方跳出來提醒你！`,
+          `有假日或節日我都會提早從螢幕上方跳出來提醒你！`,
         ],
         feedLines: commonFeed,
       };
@@ -380,7 +374,7 @@ export function getCapybaraMoodMeta(mood: CapybaraMood, mascotName = '巴拉'): 
         petLines: [
           `早安呀！今天也要跟 ${n} 一樣情緒穩定、慢慢過一天 🍊`,
           `摸摸頭好軟好舒服～頭上的小橘子差點滾下來了 ✨`,
-          `班表和行事曆交給 ${n}，有紅休或節日我會提早跟你說喔！`,
+          `班表和行事曆交給 ${n}，有假日或節日我會提早跟你說喔！`,
         ],
         feedLines: commonFeed,
       };
@@ -930,7 +924,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [canvasReady, setCanvasReady] = useState(false);
+  const [paintedPose, setPaintedPose] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<CapyAction>('idle');
   const [autoPoseOverride, setAutoPoseOverride] = useState<PoseKey | null>(null);
   const [particles, setParticles] = useState<Array<{ id: number; glyph: string; left: number }>>([]);
@@ -1038,6 +1032,8 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       : poseKey;
 
   const poseInfo = POSES[poseKey];
+  const canvasKey = `${poseKey}:${animMode}:${size}`;
+  const canvasReady = paintedPose === canvasKey;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1163,7 +1159,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
           if (!paintedFirst) {
             paintedFirst = true;
-            setCanvasReady(true);
+            setPaintedPose(canvasKey);
           }
 
           if (!reduced && !document.hidden) {
@@ -1194,7 +1190,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       if (rafId) cancelAnimationFrame(rafId);
       cleanupVisibility?.();
     };
-  }, [poseKey, animMode, poseInfo.src, isWalking, size]);
+  }, [canvasKey, animMode, poseInfo.src, isWalking, size]);
 
   return (
     <div
