@@ -557,10 +557,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="settings-row__info">
               <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <KeyRound size={14} />
-                中央氣象署 CWA 代理網址 / 授權碼（啟用 5 方融合）
+                中央氣象署 CWA 進階覆寫（選填）
               </span>
               <span className="settings-row__desc">
-                建議使用 Edge Function / Cloudflare Worker 代理端點管理 CWA_API_KEY（留空則讀取建置環境變數 VITE_CWA_PROXY_URL），或直接於下方填入個人免費授權碼（僅存於本機）。非台灣地區或 API 異常時會自動降級回 4 模型融合並重算權重。
+                系統預設優先讀取 GitHub Actions 每 30 分鐘安全更新的靜態資料（public/data/cwa.json，所有使用者免金鑰直接使用，資料來源：交通部中央氣象署）。若超過 3 小時未更新或位於台灣以外，會自動降級回 4 模型融合。
               </span>
             </div>
 

@@ -1,0 +1,61 @@
+name: Update CWA Weather Data
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "update-cwa"
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-commit:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch Taiwan CWA Opendata
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: node scripts/update-cwa.mjs
+
+      - name: Commit updated cwa.json if changed
+        id: commit
+        run: |
+          if [ ! -f public/data/cwa.json ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --quiet public/data/cwa.json && has_diff=false || has_diff=true
+          if [ "$has_diff" = "false" ] && git ls-files --error-unmatch public/data/cwa.json >/dev/null 2>&1; then
+            echo "No changes in public/data/cwa.json"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/cwa.json
+          git commit -m "chore(cwa): update Taiwan weather snapshot"
+          git push origin main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy-pages:
+    needs: fetch-and-commit
+    if: needs.fetch-and-commit.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

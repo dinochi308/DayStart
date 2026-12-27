@@ -129,10 +129,15 @@ export const MultiSourceModal: React.FC<MultiSourceModalProps> = ({
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
-          <span className="subtle-note tabular">
-            更新時間：{new Date(weather.fetchedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span className="subtle-note tabular">
+              更新時間：{new Date(weather.fetchedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="subtle-note" style={{ fontSize: 11.5, opacity: 0.85 }}>
+              資料來源：交通部中央氣象署
+            </span>
+          </div>
           <button type="button" className="primary-btn" onClick={onRefresh} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             立即重新校準
