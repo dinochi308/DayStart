@@ -98,6 +98,17 @@ function pickWeatherMatchedRestMood(
   return pool[Math.floor(Math.random() * pool.length)] ?? 'sunny';
 }
 
+const MOBILE_SIZE = 86;
+const DESKTOP_SIZE = 98;
+const EDGE = 12;
+
+// Normalized bottom of the opaque artwork. Walking and most poses share the same baseline.
+const poseBaseline: Partial<Record<CapybaraMood, number>> = {
+  hot: .683, sleepy: .738, 'summer-float': .836, 'air-quality': .881, thermo: .881,
+  'bed-holiday': .89, commute: .895, 'cozy-home': .895, puffer: .898,
+  windy: .919, 'holiday-outing': .929, phone: .94,
+};
+
 export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   enabled,
   mascotName,
@@ -105,8 +116,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   isOffWork,
   hasTomorrowFestival,
 }) => {
-  const [petSize, setPetSize] = useState(() => window.innerWidth < 768 ? 56 : 96);
-  const bounds = useRef({ left: 12, right: window.innerWidth - petSize - 12, floor: window.innerHeight - petSize - 12 });
+  const [petSize, setPetSize] = useState(() => window.innerWidth < 768 ? MOBILE_SIZE : DESKTOP_SIZE);
+  const bounds = useRef({ left: EDGE, right: window.innerWidth - petSize - EDGE, floor: window.innerHeight - petSize - EDGE });
   const getFloorY = () => bounds.current.floor;
 
   const [renderPos, setRenderPos] = useState(() => ({
@@ -181,22 +192,20 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     }, 620);
   };
 
-  // Roam in the gutter outside the independently centered dock.
+  // The dock's measured top already accounts for its height and the safe-area inset.
   useLayoutEffect(() => {
     if (!enabled) return;
     const dock = document.querySelector('.mobile-dock');
     const measure = () => {
       const rect = dock?.getBoundingClientRect();
-      const mobile = rect && rect.width > 0;
-      const width = document.documentElement.clientWidth;
-      const size = mobile ? Math.min(54, Math.floor(width - rect.right - 12))
-        : window.innerWidth < 1236 ? 68 : 96;
+      const mobile = rect && rect.height > 0;
+      const size = mobile ? MOBILE_SIZE : DESKTOP_SIZE;
       setPetSize(size);
-      const right = width - size - (mobile ? 5 : 8);
-      const gutterStart = document.querySelector('.app-shell')?.getBoundingClientRect().right ?? right;
-      bounds.current = mobile
-        ? { left: rect.right + 7, right, floor: rect.bottom - size }
-        : { left: Math.min(gutterStart, right), right, floor: window.innerHeight - size - 12 };
+      bounds.current = {
+        left: EDGE,
+        right: Math.max(EDGE, document.documentElement.clientWidth - size - EDGE),
+        floor: (mobile ? rect.top : window.innerHeight - EDGE) - size,
+      };
       const p = physRef.current;
       if (dragRef.current.active) return;
       p.x = Math.max(bounds.current.left, Math.min(bounds.current.right, p.x));
@@ -206,8 +215,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     measure();
     const observer = new ResizeObserver(measure);
     if (dock) observer.observe(dock);
-    const shell = document.querySelector('.app-shell');
-    if (shell) observer.observe(shell);
+    observer.observe(document.documentElement);
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
@@ -285,11 +293,11 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         p.vx *= 0.992;
         p.swingDeg += (0 - p.swingDeg) * Math.min(1, dt * 8);
 
-        if (p.x < 10) {
-          p.x = 10;
+        if (p.x < minX) {
+          p.x = minX;
           p.vx = Math.abs(p.vx) * 0.52;
-        } else if (p.x > window.innerWidth - petSize) {
-          p.x = window.innerWidth - petSize;
+        } else if (p.x > maxX) {
+          p.x = maxX;
           p.vx = -Math.abs(p.vx) * 0.52;
         }
 
@@ -305,8 +313,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
           p.state = 'landed';
           p.stateEndAt = now + 2200;
           setPetState('landed');
-          spawnDust(p.x + petSize * 0.25, floorY + petSize * 0.86, -1);
-          spawnDust(p.x + petSize * 0.75, floorY + petSize * 0.86, 1);
+          spawnDust(p.x + petSize * 0.25, floorY + petSize, -1);
+          spawnDust(p.x + petSize * 0.75, floorY + petSize, 1);
           if (impact > 0.35) {
             say(LAND_LINES[Math.floor(Math.random() * LAND_LINES.length)], 2200);
           }
@@ -329,7 +337,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
           if (now - p.lastStepDustAt > 860) {
             p.lastStepDustAt = now;
             const heelX = p.facing === 1 ? p.x + petSize * 0.24 : p.x + petSize * 0.76;
-            spawnDust(heelX, p.y + petSize * 0.86, -p.facing);
+            spawnDust(heelX, p.y + petSize, -p.facing);
           }
         } else {
           const home = Math.max(minX, Math.min(maxX, p.x));
@@ -492,6 +500,10 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   }
 
   const shouldFlip = petState === 'walk' && renderPos.facing === -1;
+  // CapybaraMascot pads the canvas by 3.5% per side. Move only the drawing,
+  // keeping the hit area above the dock even for poses with transparent margins.
+  const baseline = petState === 'rest' || petState === 'landed' ? poseBaseline[mascotMood] : undefined;
+  const footInset = petSize * (0.035 + 0.93 * (1 - (baseline ?? 0.948)));
 
   return (
     <div className="shimeji-layer" aria-label="畫面漫步卡比巴拉小精靈">
@@ -513,6 +525,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         style={{
           width: petSize,
           height: petSize,
+          transformOrigin: petState === 'grabbed' ? 'center 22%' : 'center bottom',
           transform: `translate3d(${renderPos.x}px, ${renderPos.y}px, 0) rotate(${renderPos.swingDeg.toFixed(
             1
           )}deg) scale(${(renderPos.squashX * (shouldFlip ? -1 : 1)).toFixed(3)}, ${renderPos.squashY.toFixed(
@@ -538,12 +551,14 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
           </div>
         )}
 
-        <CapybaraMascot
-          mood={mascotMood}
-          size={petSize}
-          action={mascotAction}
-          actionNonce={petState === 'rest' ? tapNonce : 0}
-        />
+        <div style={{ transform: `translateY(${footInset}px)`, pointerEvents: 'none' }}>
+          <CapybaraMascot
+            mood={mascotMood}
+            size={petSize}
+            action={mascotAction}
+            actionNonce={petState === 'rest' ? tapNonce : 0}
+          />
+        </div>
       </div>
     </div>
   );
