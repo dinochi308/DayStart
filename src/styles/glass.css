@@ -377,6 +377,11 @@ select:focus-visible {
   animation: weatherFxFadeIn 0.5s ease both;
 }
 
+/* 晴天光束：screen 混合讓暖光自然「提亮」背景樹枝與天空，而不是蓋一層黃色半透明色塊 */
+.weather-fx-canvas--clear {
+  mix-blend-mode: screen;
+}
+
 @keyframes weatherFxFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }

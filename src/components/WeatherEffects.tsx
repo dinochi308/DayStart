@@ -190,6 +190,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         : 33;
     let lastDraw = -Infinity;
     let lastCloudTick: number | null = null;
+    let beamCanvas: HTMLCanvasElement | null = null;
 
     const draw = (now: number) => {
       if (now - lastDraw < frameInterval) {
@@ -199,63 +200,116 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       lastDraw = now;
       ctx.clearRect(0, 0, vw, vh);
 
-      // ===== CLEAR / SUNNY: Diagonal Warm-Gold Sunbeams + Breathing Halo =====
+      // ===== CLEAR / SUNNY: Airy Feathered Warm-Gold Sunbeams + Breathing Halo =====
       if (mode === 'clear') {
         // 緩慢呼吸：整體亮度在 0.8–1.0 間起伏
         const pulse = 0.9 + 0.1 * Math.sin(now * 0.0011);
         const sunX = vw * 0.88;
         const sunY = -vh * 0.1;
 
-        // Warm corner sun halo (breathes slowly)
-        const haloR = Math.max(vw, vh) * 0.68;
+        // 1) Warm corner sun halo：本身就是平滑 radial gradient，直接畫在主畫布（保持輕柔，讓光束成為主角）
+        const haloR = Math.max(vw, vh) * 0.62;
         const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, haloR);
         halo.addColorStop(
           0,
-          isDark ? `rgba(255, 208, 136, ${0.34 * pulse})` : `rgba(255, 234, 166, ${0.5 * pulse})`
+          isDark ? `rgba(255, 208, 136, ${0.28 * pulse})` : `rgba(255, 234, 166, ${0.32 * pulse})`
         );
         halo.addColorStop(
           0.42,
-          isDark ? `rgba(240, 182, 108, ${0.15 * pulse})` : `rgba(255, 224, 148, ${0.22 * pulse})`
+          isDark ? `rgba(240, 182, 108, ${0.12 * pulse})` : `rgba(255, 224, 148, ${0.13 * pulse})`
         );
         halo.addColorStop(1, 'rgba(255, 224, 152, 0)');
         ctx.fillStyle = halo;
         ctx.fillRect(0, 0, vw, vh);
 
-        // 4 diagonal warm-gold sunbeams from top-right: narrow shafts with gaps so each beam reads clearly,
-        // plus slow sway + lateral drift + breathing
-        ctx.save();
-        const rays = [
-          { angle: 0.48, spread: 0.055, sway: 0.018, strength: 1.0, phase: 0 },
-          { angle: 0.66, spread: 0.04, sway: -0.014, strength: 0.86, phase: 1.7 },
-          { angle: 0.84, spread: 0.05, sway: 0.012, strength: 0.76, phase: 3.1 },
-          { angle: 1.02, spread: 0.036, sway: -0.01, strength: 0.62, phase: 4.4 },
-        ];
-        const rayLen = Math.hypot(vw, vh) * 0.95;
-        for (const r of rays) {
-          const breathe = 0.72 + 0.28 * Math.sin(now * 0.0009 + r.phase);
-          const a = r.angle + Math.sin(now * 0.00045 + r.phase) * r.sway;
-          const sx = sunX + Math.sin(now * 0.0003 + r.phase) * vw * 0.012;
-          const sy = sunY;
-          const x1 = sx - Math.cos(a - r.spread) * rayLen;
-          const y1 = sy + Math.sin(a - r.spread) * rayLen;
-          const x2 = sx - Math.cos(a + r.spread) * rayLen;
-          const y2 = sy + Math.sin(a + r.spread) * rayLen;
-          const rg = ctx.createLinearGradient(sx, sy, (x1 + x2) / 2, (y1 + y2) / 2);
-          // 主光束峰值 ≥ 0.22（淺色 0.42、深色 0.30），確保隔著毛玻璃也看得出暖金光束
-          const peak = (isDark ? 0.3 : 0.42) * r.strength * breathe;
-          rg.addColorStop(0, `rgba(255, 244, 202, ${peak})`);
-          rg.addColorStop(0.45, `rgba(255, 238, 182, ${peak * 0.68})`);
-          rg.addColorStop(0.8, `rgba(255, 232, 170, ${peak * 0.24})`);
-          rg.addColorStop(1, 'rgba(255, 232, 170, 0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.closePath();
-          ctx.fill();
+        // 2) Sunbeams：畫在 1/2 降採樣離屏畫布上，再以 blur + 2x 雙線性放大回主畫布（成本極低、徹底柔化）
+        //    - 橫向漸層：兩側透明 0 → 柔和峰值 → 兩側透明 0（沒有任何直線邊界）
+        //    - destination-in 放射漸層：由右上太陽沿照射方向自然衰減至透明
+        if (!beamCanvas) beamCanvas = document.createElement('canvas');
+        const bw = Math.max(64, Math.round(vw / 2));
+        const bh = Math.max(64, Math.round(vh / 2));
+        if (beamCanvas.width !== bw || beamCanvas.height !== bh) {
+          beamCanvas.width = bw;
+          beamCanvas.height = bh;
         }
-        ctx.restore();
+        const bctx = beamCanvas.getContext('2d');
+        if (bctx) {
+          bctx.setTransform(1, 0, 0, 1, 0, 0);
+          bctx.clearRect(0, 0, bw, bh);
+          bctx.save();
+          bctx.scale(bw / vw, bh / vh);
+          bctx.globalCompositeOperation = 'lighter';
+
+          const rays = [
+            { angle: 0.48, spread: 0.085, sway: 0.026, strength: 1.0, phase: 0 },
+            { angle: 0.66, spread: 0.065, sway: -0.02, strength: 0.88, phase: 1.7 },
+            { angle: 0.84, spread: 0.08, sway: 0.018, strength: 0.78, phase: 3.1 },
+            { angle: 1.02, spread: 0.06, sway: -0.016, strength: 0.64, phase: 4.4 },
+          ];
+          const rayLen = Math.hypot(vw, vh) * 0.95;
+          for (const r of rays) {
+            const breathe = 0.83 + 0.17 * Math.sin(now * 0.0009 + r.phase);
+            const a = r.angle + Math.sin(now * 0.00045 + r.phase) * r.sway;
+            const sx = sunX + Math.sin(now * 0.0003 + r.phase) * vw * 0.02;
+            const sy = sunY;
+            const x1 = sx - Math.cos(a - r.spread) * rayLen;
+            const y1 = sy + Math.sin(a - r.spread) * rayLen;
+            const x2 = sx - Math.cos(a + r.spread) * rayLen;
+            const y2 = sy + Math.sin(a + r.spread) * rayLen;
+            // 垂直於光束軸向的橫向漸層（中點寬度 = 光束在該處的半寬，端點落在完全透明處）
+            const dx = -Math.cos(a);
+            const dy = Math.sin(a);
+            const px = Math.sin(a);
+            const py = Math.cos(a);
+            const midX = sx + dx * rayLen * 0.5;
+            const midY = sy + dy * rayLen * 0.5;
+            const halfW = rayLen * 0.5 * Math.tan(r.spread);
+            const g = bctx.createLinearGradient(
+              midX - px * halfW,
+              midY - py * halfW,
+              midX + px * halfW,
+              midY + py * halfW
+            );
+            // 峰值回到 0.18–0.28 區間（blur + screen 之後亮度更自然，不再是黃色色塊）
+            const peak = 0.28 * r.strength * breathe;
+            g.addColorStop(0, 'rgba(255, 244, 202, 0)');
+            g.addColorStop(0.22, `rgba(255, 244, 202, ${peak * 0.08})`);
+            g.addColorStop(0.4, `rgba(255, 244, 202, ${peak * 0.58})`);
+            g.addColorStop(0.5, `rgba(255, 244, 202, ${peak})`);
+            g.addColorStop(0.6, `rgba(255, 244, 202, ${peak * 0.58})`);
+            g.addColorStop(0.78, `rgba(255, 244, 202, ${peak * 0.08})`);
+            g.addColorStop(1, 'rgba(255, 244, 202, 0)');
+            bctx.fillStyle = g;
+            bctx.beginPath();
+            bctx.moveTo(sx, sy);
+            bctx.lineTo(x1, y1);
+            bctx.lineTo(x2, y2);
+            bctx.closePath();
+            bctx.fill();
+          }
+
+          // 沿照射方向（左下）快速衰減至透明
+          bctx.globalCompositeOperation = 'destination-in';
+          const fadeR = Math.hypot(vw, vh) * 0.92;
+          const fade = bctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, fadeR);
+          fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          fade.addColorStop(0.2, 'rgba(0, 0, 0, 0.95)');
+          fade.addColorStop(0.5, 'rgba(0, 0, 0, 0.62)');
+          fade.addColorStop(0.8, 'rgba(0, 0, 0, 0.2)');
+          fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          bctx.fillStyle = fade;
+          bctx.fillRect(0, 0, vw, vh);
+          bctx.restore();
+
+          // 主畫布：blur 化開光束邊緣（不支援 ctx.filter 的瀏覽器仍靠 1/4 降採樣 + 羽化漸層保持柔和）
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const blurPx = isMobile ? 8 : 12;
+          if ('filter' in ctx) ctx.filter = `blur(${blurPx}px)`;
+          ctx.drawImage(beamCanvas, 0, 0, bw, bh, 0, 0, vw, vh);
+          ctx.restore();
+        }
       }
 
       // ===== CLOUDY / OVERCAST: Large Soft Drifting Cloud Shadows =====
@@ -435,7 +489,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     <canvas
       key={mode}
       ref={canvasRef}
-      className="weather-fx-layer weather-fx-canvas"
+      className={`weather-fx-layer weather-fx-canvas${mode === 'clear' ? ' weather-fx-canvas--clear' : ''}`}
       aria-hidden="true"
     />
   );
