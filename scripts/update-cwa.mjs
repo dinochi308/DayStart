@@ -81,6 +81,8 @@ function parseTownshipForecasts(json) {
       const elements = loc.WeatherElement ?? loc.weatherElement ?? [];
       if (!Array.isArray(elements) || !elements.length) continue;
 
+      const nowTwMs = Date.now();
+      const horizon24hMs = nowTwMs + 24 * 60 * 60 * 1000;
       const readVals = (keys) => {
         const el = elements.find((e) => {
           const en = String(e.ElementName ?? e.elementName ?? '').trim();
@@ -88,7 +90,14 @@ function parseTownshipForecasts(json) {
         });
         if (!el) return [];
         const times = el.Time ?? el.time ?? [];
-        return times.slice(0, 8).map((t) => {
+        const windowItems = times.filter((t) => {
+          const stamp = t.DataTime ?? t.StartTime ?? t.dataTime ?? t.startTime;
+          if (!stamp) return false;
+          const ms = Date.parse(stamp);
+          return Number.isFinite(ms) && ms >= nowTwMs - 3 * 60 * 60 * 1000 && ms <= horizon24hMs;
+        });
+        const chosenTimes = windowItems.length >= 2 ? windowItems : times.slice(0, 24);
+        return chosenTimes.map((t) => {
           const ev = (t.ElementValue ?? t.elementValue)?.[0] ?? {};
           return (
             ev.Temperature ??
