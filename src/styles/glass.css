@@ -723,7 +723,7 @@ select:focus-visible {
   contain: layout style;
 }
 
-/* Layer 1 (z-index: 1): Internal surface FX clipped inside 24px corners (Spring shade / Summer water) */
+/* Layer 1 (z-index: 1): Internal surface FX clipped inside 24px corners (Spring shade) */
 .season-card__surface-fx {
   position: absolute;
   inset: 0;
@@ -772,83 +772,6 @@ select:focus-visible {
 @keyframes springCardShadeSway {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
   50% { transform: translate3d(10px, 5px, 0) rotate(1.1deg); }
-}
-
-/* ===== SUMMER Card Surface: Real Caustic Photo (de-keyed) — Dual-layer Screen Flow =====
-   - Clipped inside the card (position: absolute; inset: 0; overflow: hidden; z-index: 1,
-     above card background and below .season-card__content z-index: 10).
-   - Asset: public/effects/summer-caustics.webp — real water caustics photo, desaturated and
-     level-crushed to pure black (#000) so only white light filaments/sparkles remain.
-     With mix-blend-mode: screen the black base is 100% transparent (no grey-blue cast).
-   - Two layers of the same photo: ::before (14s) drifts up-right, ::after (20s) is mirrored
-     and drifts down-left at a larger scale, so filaments cross and shimmer continuously.
-   - Animates ONLY transform (translate3d/scale/scaleX) + opacity. No filter: blur(). */
-.summer-water-light {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-  contain: paint;
-  mix-blend-mode: screen;
-  box-shadow: inset 0 1px 0 rgba(235, 252, 255, 0.26);
-}
-
-.summer-water-light::before,
-.summer-water-light::after {
-  content: "";
-  position: absolute;
-  /* Overscan margin (14%) exceeds max drift (3.5% of element) so edges never show */
-  inset: -14%;
-  pointer-events: none;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  mix-blend-mode: screen;
-  background-image: url('/effects/summer-caustics.webp');
-  background-repeat: repeat;
-}
-
-/* 底層：大尺度主焦散光絲（14s 往右上緩慢流淌） */
-.summer-water-light::before {
-  background-size: 135% auto;
-  background-position: 22% 18%;
-  opacity: 0.34;
-  transform: translate3d(-3%, 2%, 0) scale(1.04);
-}
-
-/* 上層：鏡像翻轉 + 更大尺度（20s 往左下交錯） */
-.summer-water-light::after {
-  background-size: 185% auto;
-  background-position: 68% 72%;
-  opacity: 0.2;
-  transform: translate3d(3%, -2%, 0) scaleX(-1) scale(1.05);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .summer-water-light::before {
-    animation: summer-caustic-flow-a 14s ease-in-out infinite alternate;
-  }
-  .summer-water-light::after {
-    animation: summer-caustic-flow-b 20s ease-in-out -6s infinite alternate;
-  }
-  .season-card:nth-child(even) .summer-water-light::before {
-    animation-delay: -5s;
-  }
-  .season-card:nth-child(even) .summer-water-light::after {
-    animation-delay: -11s;
-  }
-}
-
-@keyframes summer-caustic-flow-a {
-  0% { transform: translate3d(-3.5%, 2.5%, 0) scale(1.04); opacity: 0.3; }
-  50% { transform: translate3d(0%, 0%, 0) scale(1.07); opacity: 0.38; }
-  100% { transform: translate3d(3.5%, -2.5%, 0) scale(1.1); opacity: 0.32; }
-}
-
-@keyframes summer-caustic-flow-b {
-  0% { transform: translate3d(3.5%, -2.5%, 0) scaleX(-1) scale(1.08); opacity: 0.18; }
-  50% { transform: translate3d(0%, 0%, 0) scaleX(-1) scale(1.04); opacity: 0.25; }
-  100% { transform: translate3d(-3.5%, 2.5%, 0) scaleX(-1) scale(1.0); opacity: 0.2; }
 }
 
 /* Preserve foreground contrast on the bright beach backdrop. */
