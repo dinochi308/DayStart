@@ -723,6 +723,17 @@ select:focus-visible {
   contain: layout style;
 }
 
+/* 手機端滑動穩定：讓每張毛玻璃卡片擁有獨立 GPU 合成層，
+   避免 backdrop-filter 卡片在捲動時底部邊緣／陰影反覆重繪造成閃爍 */
+.glass-card,
+.season-card {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
+}
+
 /* Layer 1 (z-index: 1): Internal surface FX clipped inside 24px corners (Spring shade) */
 .season-card__surface-fx {
   position: absolute;
@@ -826,6 +837,17 @@ select:focus-visible {
   display: block;
   pointer-events: none;
   filter: drop-shadow(0 2px 3px rgba(68, 99, 132, 0.28));
+  /* 穩定合成層，避免雪帽在手機捲動時邊緣閃動 */
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+}
+
+.winter-snow-cap.season-ornament--mirror {
+  transform: translateZ(0) scaleX(-1);
+  -webkit-transform: translateZ(0) scaleX(-1);
 }
 
 [data-tone="dark"] .winter-snow-cap {
