@@ -3,6 +3,8 @@ import {
   Bell,
   BellRing,
   Check,
+  ChevronDown,
+  ChevronRight,
   CloudSun,
   Eye,
   EyeOff,
@@ -174,6 +176,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [permission, setPermission] = useState<NotificationPermissionState>(() => getNotificationPermission());
   const [showCwaKey, setShowCwaKey] = useState(false);
+  // 卡比巴拉全造型圖鑑：預設收合，維持設定頁簡潔
+  const [showGallery, setShowGallery] = useState(false);
   const [cwaStatus, setCwaStatus] = useState<{ kind: 'idle' | 'checking' | 'ok' | 'cleared' | 'warn'; text: string }>({
     kind: 'idle',
     text: '',
@@ -500,38 +504,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row settings-row--stacked">
             <div className="settings-row__info">
-              <span className="settings-row__label">卡比巴拉全造型圖鑑（依氣溫與天氣自動登場）</span>
-              <span className="settings-row__desc">點點任一隻卡比巴拉都能互動喔 🍊</span>
+              <button
+                type="button"
+                className="glass-pill"
+                aria-expanded={showGallery}
+                aria-controls="capy-gallery-grid"
+                onClick={() => setShowGallery((v) => !v)}
+                style={{
+                  alignSelf: 'flex-start',
+                  padding: '7px 13px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--ink-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                {showGallery ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                查看卡比巴拉全造型圖鑑（{CAPY_GALLERY.length}）
+              </button>
+              {showGallery && (
+                <span className="settings-row__desc" style={{ marginTop: 6 }}>
+                  依氣溫與天氣自動登場，點點任一隻卡比巴拉都能互動喔 🍊
+                </span>
+              )}
             </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
-                gap: 8,
-                width: '100%',
-              }}
-            >
-              {CAPY_GALLERY.map((item) => (
-                <div
-                  key={item.mood}
-                  style={{
-                    padding: '9px 6px',
-                    borderRadius: 18,
-                    background: 'var(--glass-bg-subtle)',
-                    border: '1px solid var(--glass-border-subtle)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <CapybaraMascot mood={item.mood} size={68} interactive />
-                  <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {showGallery && (
+              <div
+                id="capy-gallery-grid"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
+                  gap: 8,
+                  width: '100%',
+                }}
+              >
+                {CAPY_GALLERY.map((item) => (
+                  <div
+                    key={item.mood}
+                    style={{
+                      padding: '9px 6px',
+                      borderRadius: 18,
+                      background: 'var(--glass-bg-subtle)',
+                      border: '1px solid var(--glass-border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <CapybaraMascot mood={item.mood} size={68} interactive />
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
