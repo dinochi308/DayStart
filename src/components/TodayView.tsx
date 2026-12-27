@@ -15,8 +15,9 @@ import {
   Umbrella,
   Wind,
 } from 'lucide-react';
-import { AggregatedWeather, MorningBriefing, SeasonKey } from '../types';
-import { resolveWeatherDisplay } from '../services/weatherAggregator';
+import { AggregatedWeather, DayWorkStatus, MorningBriefing, SeasonKey } from '../types';
+import type { CwaBundle } from '../services/cwaService';
+import { resolveWeatherDisplay, weatherCodeToZh } from '../services/weatherAggregator';
 import { getUpcomingNotableHolidays } from '../data/taiwanHolidays';
 import { HourlyChart, renderWeatherIcon } from './HourlyChart';
 import { CapybaraMascot } from './CapybaraMascot';
@@ -26,7 +27,9 @@ interface TodayViewProps {
   weather: AggregatedWeather | null;
   briefing: MorningBriefing | null;
   loading: boolean;
-  targetNotifyTime: string;
+  targetNotifyTime: string | null;
+  partial: CwaBundle | null;
+  dayStatus: DayWorkStatus;
   mascotName: string;
   activeSeason: SeasonKey;
   resolvedTone: 'light' | 'dark';
@@ -43,6 +46,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   briefing,
   loading,
   targetNotifyTime,
+  partial,
+  dayStatus,
   mascotName,
   activeSeason,
   resolvedTone,
@@ -73,6 +78,44 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }, 1150);
   };
 
+  if ((!weather || !briefing) && (!loading || weather || partial)) {
+    const stamp = partial?.updatedAt ?? weather?.fetchedAt;
+    const updated = stamp && new Date(stamp).toLocaleTimeString('zh-TW', {
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+    return (
+      <SeasonCard season={activeSeason} resolvedTone={resolvedTone} className="forecast-status">
+        <CapybaraMascot mood="thermo" size={100} />
+        <h2 className="card-title" role="status">
+          {partial ? '中央氣象署預報' : weather ? '目前無法更新天氣' : '暫時無法取得天氣'}
+        </h2>
+        {partial ? (
+          <>
+            <p className="card-body">{partial.township || partial.county} · {partial.todayMin}°–{partial.todayMax}°C · 降雨 {partial.maxRainProb}%</p>
+            {!!partial.alerts.length && (
+              <div role="alert" className="modal-alert-box">
+                {partial.alerts.map(a => a.description || a.phenomena + a.significance).join('、')}
+              </div>
+            )}
+          </>
+        ) : weather ? (
+          <p className="card-body">
+            {weather.location.name} 上次紀錄 · {Math.round(weather.current.temp)}°C · {weatherCodeToZh(weather.current.weatherCode).label}
+          </p>
+        ) : null}
+        <p className="subtle-note">
+          {updated ? `最後更新 ${updated}，完整預報恢復後再提供出門建議。` : '請稍後重試，班表和行程仍然可以使用。'}
+        </p>
+        <button className="primary-btn" type="button" onClick={onRefresh} disabled={loading}>
+          <RefreshCw size={14} className={loading ? 'spin' : ''} />{loading ? '更新中…' : '重新整理'}
+        </button>
+        <button type="button" className="secondary-btn" onClick={onGoSchedule}>
+          <CalendarHeart size={15} /> 今日 · {dayStatus.reasonTitle} <ChevronRight size={14} />
+        </button>
+      </SeasonCard>
+    );
+  }
+
   if (!weather || !briefing) {
     return (
       <SeasonCard
@@ -91,11 +134,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const now = new Date();
   const dateLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日 ${WEEKDAYS_ZH[now.getDay()]}`;
-  const currentDesc = resolveWeatherDisplay(weather.current.weatherCode, weather.today.maxRainProb).label;
+  const currentDesc = weatherCodeToZh(weather.current.weatherCode).label;
   const tomorrowDesc = resolveWeatherDisplay(weather.tomorrow.weatherCode, weather.tomorrow.maxRainProb).label;
   const okSources = weather.sources.filter((s) => s.status === 'ok').length;
+  const upcoming = getUpcomingNotableHolidays(dayStatus.date, 14).slice(0, 3);
   const activeAlerts = weather.alerts ?? [];
-  const upcoming = getUpcomingNotableHolidays(weather.today.date, 14).slice(0, 3);
   const tempSwing = weather.today.maxTemp - weather.today.minTemp;
 
   const umbrellaTone =
@@ -146,7 +189,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <span className="hero-temp tabular">{Math.round(weather.current.temp)}°</span>
           <div className="hero-condition-col">
             <div className="hero-condition">
-              {renderWeatherIcon(weather.current.weatherCode, 22, weather.today.maxRainProb)}
+              {renderWeatherIcon(weather.current.weatherCode, 22)}
               <span>{currentDesc}</span>
             </div>
             <div className="hero-hilo tabular">
@@ -162,12 +205,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
         {/* Row 3: Multi-Source Consensus Pill + Optional Alert Chip + Refresh */}
         <div className="hero-meta-right">
           <button type="button" className="source-trust-btn" onClick={onOpenSources}>
-            <span className={`trust-dot ${weather.isFallback ? 'trust-dot--warn' : ''}`} />
+            <span className="trust-dot" />
             <Layers size={13} />
             <span className="tabular">
-              {weather.isFallback
-                ? '離線預估模式'
-                : `${okSources} 氣象源融合 · 一致度 ${weather.confidence}%`}
+              {okSources > 1 ? `${okSources} 氣象源融合 · 一致度 ${weather.confidence}%` : '單一氣象來源'}
             </span>
           </button>
           {activeAlerts.length > 0 && (
@@ -186,6 +227,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             type="button"
             className="source-trust-btn source-trust-btn--icon"
             onClick={onRefresh}
+            disabled={loading}
             aria-label="重新整理氣象資料"
             title="重新整理多方氣象"
           >
@@ -212,7 +254,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
             )}
             <span>{briefing.whisperHeaderTitle}</span>
           </div>
-          <span className="whisper-time-hint tabular">每日 {targetNotifyTime} 上方通知</span>
+          <span className="whisper-time-hint tabular">
+            {targetNotifyTime ? `今日提醒 · ${targetNotifyTime}` : '已關閉每日提醒'}
+          </span>
         </div>
 
         <p className="whisper-text">{briefing.humanSummary}</p>
@@ -222,18 +266,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               className="layer-pill layer-pill--link tabular"
-              onClick={() => jumpToSection('card-umbrella')}
-              title="前往雨具判斷卡片"
+              onClick={() => jumpToSection(briefing.isNightMode ? 'card-tomorrow' : 'card-umbrella')}
+              title={briefing.isNightMode ? '前往明日預告' : '前往雨具判斷卡片'}
             >
-              降雨最高 {weather.today.maxRainProb}%
+              {briefing.isNightMode ? '明日降雨 ' : '降雨最高 '}{briefing.isNightMode ? weather.tomorrow.maxRainProb : weather.today.maxRainProb}%
             </button>
             <button
               type="button"
               className="layer-pill layer-pill--link tabular"
-              onClick={() => jumpToSection('card-outfit')}
-              title="前往穿搭與溫差卡片"
+              onClick={() => jumpToSection(briefing.isNightMode ? 'card-tomorrow' : 'card-outfit')}
+              title={briefing.isNightMode ? '前往明日預告' : '前往穿搭與溫差卡片'}
             >
-              日夜溫差 {tempSwing}°C
+              {briefing.isNightMode ? `明日溫差 ${weather.tomorrow.maxTemp - weather.tomorrow.minTemp}` : `日夜溫差 ${tempSwing}`}°C
             </button>
             {weather.current.aqi !== null && (
               <button
@@ -485,7 +529,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div style={{ fontSize: 16.5, fontWeight: 600 }}>
               {briefing.tomorrowHolidayHighlight
-                ? briefing.tomorrowHoliday?.name || '明日放假預告'
+                ? briefing.tomorrowHoliday?.name || '明日班表'
                 : '明天是一般日子，沒有特別節日'}
             </div>
             <p className="card-body">
@@ -528,7 +572,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   className={`status-chip tabular ${h.isRedDay ? 'status-chip--red' : 'status-chip--amber'}`}
                 >
                   {h.date.slice(5).replace('-', '/')} {h.name}
-                  {h.isRedDay ? '（放假）' : ''}
                 </span>
               ))}
             </div>

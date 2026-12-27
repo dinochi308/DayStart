@@ -1,11 +1,12 @@
 {
   "name": "daystart",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.1.0",
   "type": "module",
   "description": "DayStart — Apple Glass Morning Weather, Outfit, Holiday & Schedule Companion",
   "scripts": {
     "dev": "vite --host",
+    "test": "node --test tests/*.test.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview --host"
   },

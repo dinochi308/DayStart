@@ -1,5 +1,5 @@
 import { CalendarEvent, DayWorkStatus, ShiftCode, ShiftEntry, WorkMode } from '../types';
-import { getHolidayInfo, isOfficialRedDay } from '../data/taiwanHolidays';
+import { addDays, getHolidayInfo, isOfficialRedDay } from '../data/taiwanHolidays';
 
 export const SHIFT_PRESETS: Record<
   ShiftCode,
@@ -38,7 +38,7 @@ export function resolveDayWorkStatus(
     const preset = SHIFT_PRESETS[shift.code];
     const timeRange =
       shift.startTime && shift.endTime
-        ? `${shift.startTime}–${shift.endTime}`
+        ? `${shift.startTime}–${shift.endTime < shift.startTime ? '次日 ' : ''}${shift.endTime}`
         : shift.startTime
           ? `${shift.startTime} 開始`
           : '';
@@ -229,9 +229,10 @@ export function exportScheduleToICS(shifts: Record<string, ShiftEntry>, events: 
     lines.push(`DTSTAMP:${stamp}`);
     if (shift.startTime && !preset.isOff) {
       const sh = shift.startTime.replace(':', '') + '00';
-      const eh = (shift.endTime || '18:00').replace(':', '') + '00';
+      const end = shift.endTime || preset.defaultEnd || '18:00';
+      const endDate = end < shift.startTime ? addDays(shift.date, 1) : shift.date;
       lines.push(`DTSTART:${compactDate}T${sh}`);
-      lines.push(`DTEND:${compactDate}T${eh}`);
+      lines.push(`DTEND:${endDate.replace(/-/g, '')}T${end.replace(':', '')}00`);
     } else {
       lines.push(`DTSTART;VALUE=DATE:${compactDate}`);
     }

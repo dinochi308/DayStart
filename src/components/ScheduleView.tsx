@@ -107,10 +107,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     return cells;
   }, [viewMonth]);
 
-  const selectedStatus = useMemo(
-    () => resolveDayWorkStatus(selectedDate, workMode, shifts, events),
-    [selectedDate, workMode, shifts, events]
-  );
+  const selectedStatus = resolveDayWorkStatus(selectedDate, workMode, shifts, events);
 
   const selectedDateObj = parseDateKey(selectedDate);
   const selectedLabel = `${selectedDateObj.getMonth() + 1} 月 ${selectedDateObj.getDate()} 日（週${
@@ -420,7 +417,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 }}
               >
                 節日：{selectedStatus.holiday.name}
-                {selectedStatus.holiday.note ? ` — ${selectedStatus.holiday.note}` : ''}
+                  {!selectedStatus.shift && selectedStatus.holiday.note ? ` — ${selectedStatus.holiday.note}` : ''}
               </div>
             )}
           </div>

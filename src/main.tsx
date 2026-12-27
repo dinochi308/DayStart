@@ -4,7 +4,7 @@ import App from './App';
 import './styles/glass.css';
 import { registerServiceWorker } from './services/notificationService';
 
-registerServiceWorker();
+if (import.meta.env.PROD) registerServiceWorker();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

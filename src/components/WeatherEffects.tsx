@@ -1,15 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { SeasonKey, WeatherFxPreview } from '../types';
-import { resolveWeatherDisplay } from '../services/weatherAggregator';
+import { weatherCodeToZh } from '../services/weatherAggregator';
 
 export type DynamicWeatherMode = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 
 interface WeatherEffectsProps {
   enabled: boolean;
   weatherCode: number;
-  rainProb: number;
-  currentTemp: number;
-  activeSeason: SeasonKey;
   resolvedTone: 'light' | 'dark';
   weatherFxPreview: WeatherFxPreview;
 }
@@ -24,29 +21,15 @@ export function getCurrentSeason(date = new Date()): SeasonKey {
 
 export function resolveDynamicWeatherMode(
   weatherCode: number,
-  rainProb: number,
-  currentTemp: number,
-  activeSeason: SeasonKey,
   preview: WeatherFxPreview
 ): DynamicWeatherMode {
   if (preview !== 'auto') return preview;
 
-  const { group } = resolveWeatherDisplay(weatherCode, rainProb);
-  if (group === 'storm' || (rainProb > 40 && (weatherCode >= 95 || weatherCode === 65 || weatherCode === 82))) {
-    return 'storm';
-  }
-  if (group === 'rain' || group === 'drizzle' || rainProb > 40) {
-    return 'rain';
-  }
-  if (group === 'snow') {
-    return 'snow';
-  }
-  if (group === 'clear') {
-    return 'clear';
-  }
-  if (activeSeason === 'winter' && currentTemp <= 14) {
-    return 'snow';
-  }
+  const { group } = weatherCodeToZh(weatherCode);
+  if (group === 'storm' || weatherCode === 65 || weatherCode === 82) return 'storm';
+  if (group === 'rain' || group === 'drizzle') return 'rain';
+  if (group === 'snow') return 'snow';
+  if (group === 'clear') return 'clear';
   return 'cloudy';
 }
 
@@ -81,9 +64,6 @@ interface CloudBand {
 export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
   enabled,
   weatherCode,
-  rainProb,
-  currentTemp,
-  activeSeason,
   resolvedTone,
   weatherFxPreview,
 }) => {
@@ -91,9 +71,6 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
 
   const mode = resolveDynamicWeatherMode(
     weatherCode,
-    rainProb,
-    currentTemp,
-    activeSeason,
     weatherFxPreview
   );
 
@@ -133,8 +110,8 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     };
     window.addEventListener('resize', handleResize);
 
-    // 1. Rain / Storm drops (density scales cleanly with rainProb when in auto mode)
-    const effectiveRainProb = weatherFxPreview === 'storm' ? 90 : weatherFxPreview === 'rain' ? 65 : rainProb;
+    // Particle intensity follows the current weather, not the daily peak.
+    const effectiveRainProb = mode === 'storm' ? 90 : mode === 'rain' ? 65 : 0;
     const dropCount =
       mode === 'storm'
         ? 68
@@ -382,7 +359,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       motionMq?.removeEventListener?.('change', handleMotionChange);
     };
-  }, [enabled, mode, rainProb, resolvedTone, weatherFxPreview]);
+  }, [enabled, mode, resolvedTone]);
 
   if (!enabled) return null;
 

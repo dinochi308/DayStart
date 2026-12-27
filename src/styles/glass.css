@@ -390,9 +390,27 @@ select:focus-visible {
   padding: calc(18px + env(safe-area-inset-top)) 20px calc(108px + env(safe-area-inset-bottom));
 }
 
+@media (max-width: 767px) {
+  .app-shell {
+    height: calc(100dvh - 76px - env(safe-area-inset-bottom));
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-bottom: 28px;
+    scroll-padding-block: 24px;
+  }
+}
+
 @media (min-width: 768px) {
   .app-shell {
     padding: 26px 32px 64px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1235px) {
+  .app-shell.has-pet {
+    width: calc(100% - 70px);
+    margin-inline-start: clamp(0px, (100% - 1020px) / 2, 100% - 1090px);
   }
 }
 
@@ -422,6 +440,7 @@ select:focus-visible {
 }
 
 .city-trigger {
+  min-width: 0;
   height: 38px;
   padding: 0 14px;
   font-size: 14px;
@@ -437,6 +456,8 @@ select:focus-visible {
 }
 
 .header-actions {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -493,6 +514,8 @@ select:focus-visible {
 
 /* Mobile Floating Bottom Dock */
 .mobile-dock-wrap {
+  align-items: center;
+  gap: 6px;
   position: fixed;
   left: 0;
   right: 0;
@@ -510,6 +533,11 @@ select:focus-visible {
   }
 }
 
+.pet-slot {
+  flex: 0 0 clamp(56px, 100vw - 310px, 110px);
+  height: 56px;
+}
+
 .mobile-dock {
   pointer-events: auto;
   display: inline-flex;
@@ -525,6 +553,7 @@ select:focus-visible {
 }
 
 .mobile-dock__btn {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1151,6 +1180,7 @@ select:focus-visible {
 }
 
 .whisper-header {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1167,6 +1197,7 @@ select:focus-visible {
 }
 
 .whisper-time-hint {
+  white-space: nowrap;
   font-size: 12.5px;
   color: var(--ink-tertiary);
   font-variant-numeric: tabular-nums;
@@ -2535,6 +2566,40 @@ select:focus-visible {
     opacity: 0;
     transform: translate(calc(-50% + var(--dust-dx, 0px)), calc(-50% - 14px)) scale(1.45);
   }
+}
+
+.forecast-status .season-card__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding-block: 16px;
+}
+
+.shimeji-speech {
+  pointer-events: none;
+}
+
+@media (max-width: 420px) {
+  .mobile-dock-wrap { padding-inline: 8px; }
+  .mobile-dock__btn { padding-inline: clamp(7px, 5vw - 8px, 13px); gap: 5px; }
+  .whisper-header { gap: 4px; }
+  .whisper-panel { padding-inline: 18px; }
+  .whisper-greeting svg { flex-shrink: 0; }
+  .whisper-time-hint { margin-inline-start: 26px; }
+  .card-kicker { flex-wrap: wrap; }
+}
+
+@media (max-width: 365px) {
+  .hero-section { padding: 14px 0; }
+  .source-trust-btn:not(.source-trust-btn--icon) { padding-inline: 9px; }
+  .app-shell { padding-inline: 14px; }
+  .app-header, .brand-cluster { gap: 6px; }
+  .header-actions .icon-pill-btn:not(.icon-pill-btn--square) { padding-inline: 10px; }
+  .top-banner { padding-inline: 10px; }
+  .top-banner__row { gap: 8px; }
+  .city-trigger { padding-inline: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

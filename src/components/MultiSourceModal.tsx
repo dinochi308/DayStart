@@ -68,7 +68,7 @@ export const MultiSourceModal: React.FC<MultiSourceModalProps> = ({
           </div>
           <div className="metric-cell">
             <span className="metric-cell__label">模型一致度</span>
-            <span className="metric-cell__value tabular">{weather.confidence}%</span>
+            <span className="metric-cell__value tabular">{okCount > 1 ? `${weather.confidence}%` : '—'}</span>
           </div>
           <div className="metric-cell">
             <span className="metric-cell__label">氣溫最大差異</span>

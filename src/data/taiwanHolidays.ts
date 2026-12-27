@@ -149,9 +149,18 @@ function isMothersDay(date: Date): boolean {
  * Optionally enriches holiday data from TaiwanCalendar open-source mirror (official DGPA dataset).
  * Fails silently offline and preserves built-in dataset.
  */
-export async function syncOfficialTaiwanCalendar(year: number): Promise<void> {
-  if (fetchedYears.has(year)) return;
-  fetchedYears.add(year);
+const pendingYears = new Map<number, Promise<void>>();
+
+export function syncOfficialTaiwanCalendar(year: number): Promise<void> {
+  if (fetchedYears.has(year)) return Promise.resolve();
+  const pending = pendingYears.get(year);
+  if (pending) return pending;
+  const sync = loadCalendar(year).finally(() => pendingYears.delete(year));
+  pendingYears.set(year, sync);
+  return sync;
+}
+
+async function loadCalendar(year: number): Promise<void> {
   try {
     const res = await fetch(
       `https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/${year}.json`,
@@ -184,6 +193,7 @@ export async function syncOfficialTaiwanCalendar(year: number): Promise<void> {
         };
       }
     }
+    fetchedYears.add(year);
   } catch {
     // Built-in 2025–2028 calendar seamlessly handles offline / blocked network
   }

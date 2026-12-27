@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BellRing, CalendarDays, MapPin, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import {
-  AggregatedWeather,
   CalendarEvent,
   CalendarSubscription,
   DarkPalette,
@@ -14,12 +13,12 @@ import {
 } from './types';
 import { DEFAULT_CITY } from './data/cities';
 import { addDays, formatDateKey, syncOfficialTaiwanCalendar } from './data/taiwanHolidays';
-import { fetchAggregatedWeather } from './services/weatherAggregator';
+import { useWeather } from './hooks/useWeather';
 import { resolveDayWorkStatus } from './services/calendarService';
 import { briefingToTopBanner, buildMorningBriefing } from './services/adviceEngine';
 import { fireSystemNotification } from './services/notificationService';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import { useMorningScheduler } from './hooks/useMorningScheduler';
+import { useLocalClock, useMorningScheduler } from './hooks/useMorningScheduler';
 import { SkyBackdrop } from './components/SkyBackdrop';
 import { getCurrentSeason } from './components/WeatherEffects';
 import { TopNotificationBanner } from './components/TopNotificationBanner';
@@ -62,6 +61,10 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('today');
+  useEffect(() => {
+    document.querySelector('.app-shell')?.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab]);
   const [settings, setSettings] = useLocalStorage<UserSettings>('daystart_settings_v2', DEFAULT_SETTINGS);
   const [shifts, setShifts] = useLocalStorage<Record<string, ShiftEntry>>('daystart_shifts_v1', {});
   const [events, setEvents] = useLocalStorage<CalendarEvent[]>('daystart_events_v1', []);
@@ -70,71 +73,39 @@ export const App: React.FC = () => {
     []
   );
 
-  const [weather, setWeather] = useState<AggregatedWeather | null>(null);
-  const [loadingWeather, setLoadingWeather] = useState(true);
+  const now = useLocalClock();
+  const todayKey = formatDateKey(now);
+  const year = now.getFullYear();
+  const { weather: snapshot, partial, loading: loadingWeather, refresh: loadWeather } =
+    useWeather(settings, todayKey, now);
+  const weather = snapshot?.isFallback ? null : snapshot;
   const [banner, setBanner] = useState<TopBannerNotification | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [, setHolidayRevision] = useState(0);
-
-  // Sync live official Taiwan holiday calendar for current & next year silently
+  const [calendarYear, setCalendarYear] = useState<number | null>(null);
   useEffect(() => {
-    const year = new Date().getFullYear();
+    let active = true;
     Promise.all([syncOfficialTaiwanCalendar(year), syncOfficialTaiwanCalendar(year + 1)]).then(() => {
-      setHolidayRevision((n) => n + 1);
+      if (active) setCalendarYear(year);
     });
-  }, []);
-
-  const loadWeather = useCallback(async () => {
-    setLoadingWeather(true);
-    try {
-      const data = await fetchAggregatedWeather(settings.location, settings.sources);
-      setWeather(data);
-    } finally {
-      setLoadingWeather(false);
-    }
-  }, [
-    settings.location,
-    settings.sources.cwa,
-    settings.sources.ecmwf,
-    settings.sources.jma,
-    settings.sources.gfs,
-    settings.sources.bestMatch,
-    settings.sources.cwaApiKey,
-    settings.sources.cwaProxyUrl,
-  ]);
+    return () => { active = false; };
+  }, [year]);
 
   useEffect(() => {
-    loadWeather();
-    // Periodically refresh multi-source weather every 30 minutes
-    const timer = window.setInterval(loadWeather, 30 * 60_000);
-    return () => window.clearInterval(timer);
-  }, [loadWeather]);
+    setBanner(null);
+    setSourcesOpen(false);
+  }, [settings.location, todayKey]);
 
-  const todayKey = formatDateKey(new Date());
   const tomorrowKey = addDays(todayKey, 1);
 
-  const todayStatus = useMemo(
-    () => resolveDayWorkStatus(todayKey, settings.workMode, shifts, events),
-    [todayKey, settings.workMode, shifts, events]
-  );
+  // Read the live holiday cache again after sync, including overrides on the selected date.
+  const todayStatus = resolveDayWorkStatus(todayKey, settings.workMode, shifts, events);
+  const tomorrowStatus = resolveDayWorkStatus(tomorrowKey, settings.workMode, shifts, events);
 
-  const tomorrowStatus = useMemo(
-    () => resolveDayWorkStatus(tomorrowKey, settings.workMode, shifts, events),
-    [tomorrowKey, settings.workMode, shifts, events]
-  );
-
-  const briefing = useMemo(() => {
-    if (!weather) return null;
-    return buildMorningBriefing(
-      weather,
-      todayStatus,
-      settings.coldSensitivity,
-      settings.userName,
-      settings.mascotName,
-      tomorrowStatus
-    );
-  }, [weather, todayStatus, tomorrowStatus, settings.coldSensitivity, settings.userName, settings.mascotName]);
+  const briefing = weather
+    ? buildMorningBriefing(weather, todayStatus, settings.coldSensitivity, settings.userName,
+        settings.mascotName, tomorrowStatus, now)
+    : null;
 
   // Pause CSS animations automatically when tab/PWA goes to background
   useEffect(() => {
@@ -152,7 +123,9 @@ export const App: React.FC = () => {
 
   const { targetTimeToday } = useMorningScheduler({
     settings,
-    weather,
+    now,
+    off: todayStatus.isOffWork,
+    weather: calendarYear === year && !loadingWeather ? weather : null,
     briefing,
     onEmitBanner: emitBanner,
   });
@@ -221,7 +194,14 @@ export const App: React.FC = () => {
   }, [resolvedTone, activePalette, activeSeason]);
 
   const handlePreviewLiveBanner = () => {
-    if (!weather || !briefing) return;
+    if (!weather || !briefing) {
+      setBanner({
+        id: String(Date.now()), title: todayStatus.reasonTitle, subtitle: '班表提醒',
+        body: loadingWeather ? '正在更新天氣，請稍候。' : '暫時無法取得完整預報，請稍後再試。',
+        timestamp: now.toTimeString().slice(0, 5), tags: [], mood: 'thermo', accent: 'cozy', isPreview: true,
+      });
+      return;
+    }
     const next = briefingToTopBanner(
       briefing,
       weather,
@@ -269,8 +249,6 @@ export const App: React.FC = () => {
     <>
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
-        rainProb={weather?.today.maxRainProb ?? 0}
-        currentTemp={weather?.current.temp ?? 20}
         resolvedTone={resolvedTone}
         palette={activePalette}
         activeSeason={activeSeason}
@@ -285,7 +263,7 @@ export const App: React.FC = () => {
         onDismiss={() => setBanner(null)}
       />
 
-      <div className="app-shell">
+      <div className={(settings.desktopPetEnabled ?? true) ? 'app-shell has-pet' : 'app-shell'}>
         {/* ===== Minimalist Top Bar ===== */}
         <header className="app-header">
           <div className="brand-cluster">
@@ -341,10 +319,11 @@ export const App: React.FC = () => {
               type="button"
               className="glass-pill icon-pill-btn"
               onClick={handlePreviewLiveBanner}
-              title="立即跳出上方早安通知"
+              title="預覽目前提醒"
+              aria-label="預覽目前提醒"
             >
               <BellRing size={14} style={{ color: 'var(--accent-blue)' }} />
-              <span>早安通知</span>
+              <span>{briefing?.isNightMode ? '明日預告' : '今日提醒'}</span>
             </button>
           </div>
         </header>
@@ -353,7 +332,9 @@ export const App: React.FC = () => {
         <main>
           {activeTab === 'today' && (
             <TodayView
-              weather={weather}
+              weather={snapshot}
+              partial={partial}
+              dayStatus={todayStatus}
               briefing={briefing}
               loading={loadingWeather}
               targetNotifyTime={targetTimeToday}
@@ -396,6 +377,7 @@ export const App: React.FC = () => {
 
       {/* ===== Mobile Floating Liquid Glass Bottom Dock ===== */}
       <div className="mobile-dock-wrap">
+        {(settings.desktopPetEnabled ?? true) && <div className="pet-slot" aria-hidden="true" />}
         <nav className="mobile-dock" aria-label="行動版導覽">
           {navItems.map((item) => (
             <button
@@ -429,7 +411,7 @@ export const App: React.FC = () => {
 
       {/* ===== Roaming & Draggable Shimeji Desktop Capybara Pet ===== */}
       <CapybaraPet
-        enabled={settings.desktopPetEnabled ?? true}
+        enabled={(settings.desktopPetEnabled ?? true) && !cityPickerOpen && !sourcesOpen}
         mascotName={settings.mascotName ?? '巴拉'}
         weather={weather}
         isOffWork={todayStatus.isOffWork}

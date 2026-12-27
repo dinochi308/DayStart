@@ -13,8 +13,8 @@ import {
   UmbrellaAdvice,
   WeatherFxPreview,
 } from '../types';
-import { addDays, getHolidayInfo, isOfficialRedDay } from '../data/taiwanHolidays';
-import { resolveWeatherDisplay } from './weatherAggregator';
+import { getHolidayInfo, isOfficialRedDay } from '../data/taiwanHolidays';
+import { resolveWeatherDisplay, weatherCodeToZh } from './weatherAggregator';
 
 function getTimeSegmentTemps(weather: AggregatedWeather) {
   const h = weather.hourlyToday;
@@ -139,7 +139,7 @@ export function buildUmbrellaAdvice(weather: AggregatedWeather): UmbrellaAdvice 
     return {
       needed: 'must',
       label: windy ? '記得帶防風傘' : '記得帶傘',
-      detail: `${peakRainWindow ? `${peakRainWindow} ` : '今天'}降雨機率高達 ${maxProb}%（累積約 ${totalMm} mm）${
+      detail: `${peakRainWindow ? `${peakRainWindow} ` : '今天'}降雨機率高達 ${maxProb}%${totalMm > 0 ? `（累積約 ${totalMm} mm）` : ''}${
         windy ? '且風勢不小，建議帶穩固一點的防風傘。' : '，出門千萬別忘在玄關喔！'
       }`,
       peakRainWindow,
@@ -231,7 +231,7 @@ function buildDayOutingAdvice(
     headline: '最適合安心宅在家',
     detail:
       maxRain >= 60
-        ? '外面雨勢明顯又濕答答的，理直氣壯待在被窩和沙發上，聽著雨聲放空最療癒！'
+        ? '今天下雨的機會較高，想放鬆的話，留在家裡看部電影也很舒服。'
         : aqi >= 100
           ? '空氣品質不太理想，留在室內打開清淨機好好充電最舒服。'
           : '戶外氣溫或風雨不太友善，很適合把時間留給自己，在家慢慢過一天。',
@@ -306,12 +306,13 @@ export function buildMorningBriefing(
   sensitivity: ColdSensitivity,
   userName: string,
   mascotName = '巴拉',
-  tomorrowStatus: DayWorkStatus | null = null
+  tomorrowStatus: DayWorkStatus | null = null,
+  now = new Date()
 ): MorningBriefing {
   const mName = mascotName.trim() || '巴拉';
-  const now = new Date();
   const hour = now.getHours();
-  const isNightMode = hour >= 21 || hour < 5;
+  // After midnight the next morning is already part of today.
+  const isNightMode = hour >= 21;
 
   const namePart = userName.trim() ? `${userName.trim()}，` : '';
   const greeting =
@@ -331,10 +332,12 @@ export function buildMorningBriefing(
     ? `${greeting}，這是 ${mName} 整理的明日預告`
     : `${greeting}，這是 ${mName} 整理的今日提醒`;
 
-  const todayKey = weather.today.date;
-  const tomorrowKey = addDays(todayKey, 1);
+  const todayKey = dayStatus.date;
+  const tomorrowKey = tomorrowStatus?.date ?? weather.tomorrow.date;
   const tomorrowHoliday: HolidayInfo | null = getHolidayInfo(tomorrowKey);
   const tomorrowIsRedDay = isOfficialRedDay(tomorrowKey);
+  const tomorrowOff = tomorrowStatus?.isOffWork ?? tomorrowIsRedDay;
+  const notable = tomorrowHoliday && tomorrowHoliday.category !== 'weekend' ? tomorrowHoliday : null;
 
   const outfit = buildOutfitAdvice(weather, sensitivity);
   const umbrella = buildUmbrellaAdvice(weather);
@@ -342,7 +345,7 @@ export function buildMorningBriefing(
   const tomorrowOuting = buildDayOutingAdvice(weather.tomorrow, weather.current.aqi ?? 40, tomorrowStatus);
 
   const { morning, noon } = getTimeSegmentTemps(weather);
-  const todaySky = resolveWeatherDisplay(weather.today.weatherCode, weather.today.maxRainProb).label;
+  const todaySky = weatherCodeToZh(weather.current.weatherCode).label;
   const tomorrowSky = resolveWeatherDisplay(weather.tomorrow.weatherCode, weather.tomorrow.maxRainProb).label;
 
   // Day-off banner text using the actual holiday/day name (no generic "紅休")
@@ -354,25 +357,16 @@ export function buildMorningBriefing(
     redDayBannerText = `今天${dayStatus.reasonTitle}，不用上班！`;
   }
 
-  // Tomorrow holiday highlight using the exact festival / holiday / weekend name
-  let tomorrowHolidayHighlight: string | null = null;
-  if (tomorrowHoliday && tomorrowHoliday.category !== 'weekend') {
-    if (tomorrowHoliday.isMakeupWorkday) {
-      tomorrowHolidayHighlight = `小提醒：明天是補行上班日，今晚記得早點休息、鬧鐘別忘了調回來喔。`;
-    } else if (tomorrowHoliday.isRedDay) {
-      tomorrowHolidayHighlight = `明天是「${tomorrowHoliday.name}」，不用上班${
-        tomorrowHoliday.note ? `，${tomorrowHoliday.note}！` : '，今晚可以好好放鬆！'
-      }`;
-    } else {
-      tomorrowHolidayHighlight = `明天是「${tomorrowHoliday.name}」${
-        tomorrowHoliday.note ? `，${tomorrowHoliday.note}。` : '，別忘了這個特別的日子！'
-      }`;
-    }
-  } else if (tomorrowIsRedDay && !dayStatus.isRedDay) {
-    tomorrowHolidayHighlight = `撐過今天，明天就是${tomorrowHoliday?.name || '週末'}不用上班囉！`;
-  } else if (tomorrowIsRedDay && dayStatus.isRedDay) {
-    tomorrowHolidayHighlight = `明天一樣是${tomorrowHoliday?.name || '週末'}不用上班，今晚可以繼續慢慢享受假期！`;
-  }
+  // The calendar names the day. Only the resolved personal schedule decides work or rest.
+  const shiftNote = tomorrowStatus?.shift
+    ? `明天${notable ? `是「${notable.name}」，` : ''}${tomorrowOff ? '已排休，可以好好休息' : `${tomorrowStatus.reasonTitle}，記得設好鬧鐘`}`
+    : '';
+  const scheduleNote = shiftNote || (tomorrowOff
+    ? `明天${tomorrowHoliday?.name ?? '休假'}不用上班，可以安心睡晚一點`
+    : tomorrowHoliday?.isMakeupWorkday
+      ? '明天是補班日，記得設好鬧鐘'
+      : `明天${notable ? `是「${notable.name}」，` : ''}要上班，記得設好鬧鐘`);
+  const tomorrowHolidayHighlight = shiftNote || notable || tomorrowOff ? `${scheduleNote}。` : null;
 
   const todayHolidayLabel = dayStatus.holiday?.name || '假日';
   let humanSummary = '';
@@ -399,32 +393,9 @@ export function buildMorningBriefing(
           ? '視情況帶折傘'
           : '記得帶傘';
 
-    // Calendar & shift awareness for tomorrow
-    let tmrScheduleNote = '';
-    if (tomorrowHoliday && tomorrowHoliday.category !== 'weekend') {
-      if (tomorrowHoliday.isMakeupWorkday) {
-        tmrScheduleNote = '明天是補班日，記得設好鬧鐘';
-      } else if (tomorrowHoliday.isRedDay) {
-        tmrScheduleNote = `明天是「${tomorrowHoliday.name}」不用上班，可以安心晚點起`;
-      } else {
-        tmrScheduleNote = tomorrowStatus?.isOffWork
-          ? `明天休假（也是${tomorrowHoliday.name}），好好休息`
-          : `明天是平日上班日（也是${tomorrowHoliday.name}），別忘記設鬧鐘`;
-      }
-    } else if (tomorrowStatus?.isOffWork || tomorrowIsRedDay) {
-      const offLabel = tomorrowHoliday?.name || tomorrowStatus?.reasonTitle || '休假日';
-      tmrScheduleNote = `明天${offLabel}不用上班，可以安心睡晚一點`;
-    } else if (tomorrowStatus?.shift) {
-      const sLabel = tomorrowStatus.shift.customLabel || tomorrowStatus.reasonTitle.split(' · ')[0];
-      tmrScheduleNote = `明天「${sLabel}」要上班，記得設好鬧鐘`;
-    } else {
-      tmrScheduleNote = '明天是平日上班日，記得設好鬧鐘';
-    }
-
-    humanSummary = `早點休息，明天 ${tmrRange} ${tomorrowSky}，${tmrWear}、${tmrUmb}；${tmrScheduleNote} 🌙`;
+    humanSummary = `早點休息，明天 ${tmrRange} ${tomorrowSky}，${tmrWear}、${tmrUmb}；${scheduleNote} 🌙`;
     shortTitle = `明日預告 · ${weather.tomorrow.minTemp}°–${weather.tomorrow.maxTemp}° ${tomorrowSky}`;
   } else {
-    // ===== 05:00 – 20:59 Daytime Mode =====
     const tempRange = `${weather.today.minTemp}–${weather.today.maxTemp}°C`;
     const tempFeel =
       weather.today.maxTemp <= 15
@@ -453,7 +424,7 @@ export function buildMorningBriefing(
           ? '視情況帶折傘'
           : '記得帶傘';
 
-    const skySnippet = weather.today.maxRainProb > 40 ? '有雨' : weather.today.maxRainProb >= 15 ? '' : '';
+    const skySnippet = weather.today.maxRainProb > 40 ? '，今天有下雨的機會' : '';
 
     const line1 =
       dayStatus.isOffWork && dayStatus.isFreeAllDay
@@ -472,12 +443,7 @@ export function buildMorningBriefing(
               Math.abs(noon - morning) >= 6 ? '（早晚溫差較大）' : ''
             }，建議${shortOutfit}、${shortUmbrella} 🍊`;
 
-    const line2 =
-      tomorrowHoliday && tomorrowHoliday.category !== 'weekend'
-        ? tomorrowHoliday.isRedDay
-          ? `明天是「${tomorrowHoliday.name}」放假不用上班，今晚可以好好放鬆！`
-          : `小提醒：明天是「${tomorrowHoliday.name}」${tomorrowHoliday.note ? `，${tomorrowHoliday.note}。` : '！'}`
-        : '';
+    const line2 = notable || shiftNote ? tomorrowHolidayHighlight : '';
 
     humanSummary = line2 ? `${line1} ${line2}` : line1;
 
@@ -518,7 +484,7 @@ export function briefingToTopBanner(
   isPreview = false,
   mascotName = '巴拉',
   weatherFxPreview: WeatherFxPreview = 'auto',
-  activeSeason: SeasonKey = 'winter'
+  activeSeason?: SeasonKey
 ): TopBannerNotification {
   const mName = mascotName.trim() || '巴拉';
   const targetDay = briefing.isNightMode ? weather.tomorrow : weather.today;
@@ -574,10 +540,12 @@ export function briefingToTopBanner(
   tags.push(`${targetDay.minTemp}°–${targetDay.maxTemp}°C`);
   tags.push(umbShort);
 
-  if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
+  if (briefing.tomorrowStatus?.shift) {
+    tags.push(`明日：${briefing.tomorrowStatus.reasonTitle}`);
+  } else if (briefing.tomorrowHoliday && briefing.tomorrowHoliday.category !== 'weekend') {
     tags.push(`明日：${briefing.tomorrowHoliday.name}`);
   } else if (briefing.isNightMode) {
-    tags.push(briefing.tomorrowStatus?.isOffWork || briefing.tomorrowIsRedDay ? '明日不用上班' : '明日上班日');
+    tags.push((briefing.tomorrowStatus?.isOffWork ?? briefing.tomorrowIsRedDay) ? '明日不用上班' : '明日上班日');
   } else if (briefing.outing.applicable) {
     tags.push(
       briefing.outing.verdict === 'go-out'
@@ -641,9 +609,7 @@ export function briefingToTopBanner(
     title: briefing.shortTitle,
     subtitle: isPreview
       ? `${mName}小精靈 · 剛剛`
-      : briefing.isNightMode
-        ? `${mName}晚安預告 · ${hh}:${mm}`
-        : `${mName}早安提醒 · ${hh}:${mm}`,
+      : `${mName}${briefing.isNightMode ? '晚安預告' : now.getHours() < 5 ? '深夜提醒' : now.getHours() < 12 ? '早安提醒' : now.getHours() < 18 ? '午安提醒' : '晚間提醒'} · ${hh}:${mm}`,
     body: bannerBody,
     tags: tags.slice(0, 3),
     timestamp: `${hh}:${mm}`,

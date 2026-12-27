@@ -145,6 +145,8 @@ async function fetchOpenMeteoModel(
     const t = hTimes[i];
     if (!t.startsWith(todayKey) && !t.startsWith(tomorrowKey)) continue;
     const hour = Number(t.slice(11, 13));
+    const temp = nullableNum(hTemp[i]);
+    if (temp === null) continue;
     const precipMm = num(hPrecip[i], 0);
     // Some models (like ECMWF raw) occasionally return null for precipitation_probability; derive sensibly from mm & weather code
     const rawProb = hRainProb[i];
@@ -164,8 +166,8 @@ async function fetchOpenMeteoModel(
     hourly.push({
       time: t,
       hour,
-      temp: num(hTemp[i], 20),
-      apparentTemp: num(hApp[i], num(hTemp[i], 20)),
+      temp,
+      apparentTemp: num(hApp[i], temp),
       precipProb: Math.max(0, Math.min(100, Math.round(derivedProb))),
       precipMm: Math.max(0, Number(precipMm.toFixed(2))),
       weatherCode: num(hCode[i], 2),
@@ -178,17 +180,20 @@ async function fetchOpenMeteoModel(
   const todayHourly = hourly.filter((p) => p.time.startsWith(todayKey));
   const tomorrowHourly = hourly.filter((p) => p.time.startsWith(tomorrowKey));
 
+  if (!todayHourly.length || !tomorrowHourly.length) throw new Error('缺少兩日有效氣溫');
   const dTimes: string[] = data.daily?.time ?? [];
-  const todayIdx = Math.max(0, dTimes.indexOf(todayKey));
-  const tomorrowIdx = dTimes.indexOf(tomorrowKey) >= 0 ? dTimes.indexOf(tomorrowKey) : Math.min(1, dTimes.length - 1);
+  const todayIdx = dTimes.indexOf(todayKey);
+  const tomorrowIdx = dTimes.indexOf(tomorrowKey);
 
   const todayTemps = todayHourly.map((p) => p.temp);
   const tomorrowTemps = tomorrowHourly.map((p) => p.temp);
 
-  const currentTemp = num(
-    data.current?.temperature_2m,
-    todayHourly[new Date().getHours()]?.temp ?? todayTemps[0] ?? 22
-  );
+  const localHour = num(data.current?.time?.slice(11, 13), new Date().getHours());
+  const localDay = data.current?.time?.slice(0, 10) ?? todayKey;
+  const current = hourly.find(p => p.hour === localHour && p.time.startsWith(localDay));
+  const currentTemp = nullableNum(data.current?.temperature_2m) ?? current?.temp;
+  const weatherCode = nullableNum(data.current?.weather_code) ?? current?.weatherCode;
+  if (currentTemp == null || weatherCode == null) throw new Error('缺少即時天氣');
 
   return {
     id: config.id,
@@ -197,14 +202,14 @@ async function fetchOpenMeteoModel(
     provider: config.provider,
     weight: config.weight,
     currentTemp,
-    apparentTemp: num(data.current?.apparent_temperature, currentTemp),
-    humidity: num(data.current?.relative_humidity_2m, 68),
-    windSpeed: num(data.current?.wind_speed_10m, 10),
-    weatherCode: num(data.current?.weather_code, todayHourly[new Date().getHours()]?.weatherCode ?? 2),
-    isDay: data.current?.is_day !== undefined ? Boolean(data.current.is_day) : new Date().getHours() >= 6 && new Date().getHours() < 18,
+    apparentTemp: num(data.current?.apparent_temperature, current?.apparentTemp ?? currentTemp),
+    humidity: num(data.current?.relative_humidity_2m, current?.humidity ?? 68),
+    windSpeed: num(data.current?.wind_speed_10m, current?.windSpeed ?? 10),
+    weatherCode,
+    isDay: data.current?.is_day != null ? Boolean(data.current.is_day) : localHour >= 6 && localHour < 18,
     hourly,
-    todayMax: num(data.daily?.temperature_2m_max?.[todayIdx], todayTemps.length ? Math.max(...todayTemps) : currentTemp + 3),
-    todayMin: num(data.daily?.temperature_2m_min?.[todayIdx], todayTemps.length ? Math.min(...todayTemps) : currentTemp - 3),
+    todayMax: num(data.daily?.temperature_2m_max?.[todayIdx], Math.max(...todayTemps)),
+    todayMin: num(data.daily?.temperature_2m_min?.[todayIdx], Math.min(...todayTemps)),
     todayMaxRain: Math.max(
       num(data.daily?.precipitation_probability_max?.[todayIdx], 0),
       todayHourly.length ? Math.max(...todayHourly.map((p) => p.precipProb)) : 0
@@ -218,8 +223,8 @@ async function fetchOpenMeteoModel(
     todayMaxUv: nullableNum(data.daily?.uv_index_max?.[todayIdx]),
     sunrise: data.daily?.sunrise?.[todayIdx],
     sunset: data.daily?.sunset?.[todayIdx],
-    tomorrowMax: num(data.daily?.temperature_2m_max?.[tomorrowIdx], tomorrowTemps.length ? Math.max(...tomorrowTemps) : currentTemp + 2),
-    tomorrowMin: num(data.daily?.temperature_2m_min?.[tomorrowIdx], tomorrowTemps.length ? Math.min(...tomorrowTemps) : currentTemp - 3),
+    tomorrowMax: num(data.daily?.temperature_2m_max?.[tomorrowIdx], Math.max(...tomorrowTemps)),
+    tomorrowMin: num(data.daily?.temperature_2m_min?.[tomorrowIdx], Math.min(...tomorrowTemps)),
     tomorrowMaxRain: Math.max(
       num(data.daily?.precipitation_probability_max?.[tomorrowIdx], 0),
       tomorrowHourly.length ? Math.max(...tomorrowHourly.map((p) => p.precipProb)) : 0
@@ -242,9 +247,11 @@ async function fetchAirQuality(location: CityLocation): Promise<{ aqi: number | 
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return { aqi: null, pm25: null };
     const data = await res.json();
+    const aqi = nullableNum(data?.current?.us_aqi);
+    const pm25 = nullableNum(data?.current?.pm2_5);
     return {
-      aqi: data?.current?.us_aqi !== undefined ? Math.round(Number(data.current.us_aqi)) : null,
-      pm25: data?.current?.pm2_5 !== undefined ? Number(Number(data.current.pm2_5).toFixed(1)) : null,
+      aqi: aqi === null ? null : Math.round(aqi),
+      pm25: pm25 === null ? null : Number(pm25.toFixed(1)),
     };
   } catch {
     return { aqi: null, pm25: null };
@@ -299,79 +306,10 @@ function pickConsensusWeatherCode(codes: Array<{ code: number; weight: number }>
   return bestCode;
 }
 
-function buildFallbackWeather(location: CityLocation, todayKey: string, tomorrowKey: string, sources: WeatherSourceReading[]): AggregatedWeather {
-  const month = new Date().getMonth() + 1;
-  const isSummer = month >= 6 && month <= 9;
-  const isWinter = month === 12 || month <= 2;
-  const baseMin = isSummer ? 26 : isWinter ? 15 : 20;
-  const baseMax = isSummer ? 33 : isWinter ? 21 : 26;
-
-  const makeHourly = (dateKey: string): HourlyPoint[] =>
-    Array.from({ length: 24 }, (_, hour) => {
-      const curve = Math.sin(((hour - 5) / 24) * Math.PI * 2);
-      const t = Number(((baseMin + baseMax) / 2 + ((baseMax - baseMin) / 2) * curve).toFixed(1));
-      const rainProb = hour >= 14 && hour <= 18 ? 35 : 15;
-      return {
-        time: `${dateKey}T${String(hour).padStart(2, '0')}:00`,
-        hour,
-        temp: t,
-        apparentTemp: Number((t - 0.5).toFixed(1)),
-        precipProb: rainProb,
-        precipMm: rainProb >= 35 ? 0.2 : 0,
-        weatherCode: rainProb >= 35 ? 2 : 1,
-        windSpeed: 11,
-        humidity: 68,
-        uvIndex: hour >= 10 && hour <= 15 ? 5 : 1,
-      };
-    });
-
-  const hourlyToday = makeHourly(todayKey);
-  const hourlyTomorrow = makeHourly(tomorrowKey);
-  const nowHour = new Date().getHours();
-  const cur = hourlyToday[nowHour] ?? hourlyToday[9];
-
-  return {
-    location,
-    fetchedAt: new Date().toISOString(),
-    isFallback: true,
-    current: {
-      temp: cur.temp,
-      apparentTemp: cur.apparentTemp,
-      humidity: cur.humidity,
-      windSpeed: cur.windSpeed,
-      weatherCode: cur.weatherCode,
-      isDay: nowHour >= 6 && nowHour < 18,
-      uvIndex: cur.uvIndex,
-      aqi: 42,
-      pm25: 11.2,
-    },
-    today: {
-      date: todayKey,
-      maxTemp: baseMax,
-      minTemp: baseMin,
-      maxRainProb: 35,
-      totalPrecipMm: 0.4,
-      weatherCode: 2,
-      maxWindSpeed: 14,
-      maxUvIndex: 5,
-    },
-    tomorrow: {
-      date: tomorrowKey,
-      maxTemp: baseMax - 1,
-      minTemp: baseMin,
-      maxRainProb: 25,
-      totalPrecipMm: 0.1,
-      weatherCode: 1,
-      maxWindSpeed: 12,
-      maxUvIndex: 5,
-    },
-    hourlyToday,
-    hourlyTomorrow,
-    sources,
-    confidence: 60,
-    tempSpread: 0,
-    rainSpread: 0,
-  };
+export class ForecastUnavailable extends Error {
+  constructor(readonly cwa: import('./cwaService').CwaBundle | null) {
+    super('暫時無法取得完整預報');
+  }
 }
 
 export async function fetchAggregatedWeather(
@@ -567,15 +505,9 @@ export async function fetchAggregatedWeather(
     }
   }
 
-  if (normalizedModels.length === 0) {
-    return {
-      ...buildFallbackWeather(location, todayKey, tomorrowKey, sourceReadings),
-      isTaiwan: isTw,
-      cwaActive: false,
-      cwaStation: null,
-      alerts: cwaBundle?.alerts ?? [],
-    };
-  }
+  // The CWA snapshot has no full hourly series. Keep its actual readings and alerts
+  // available separately without inventing a two-day forecast.
+  if (!normalizedModels.length) throw new ForecastUnavailable(cwaBundle);
 
   // Merge hourly data by timestamp across valid international models
   const mergeHourlyForDate = (dateKey: string): HourlyPoint[] => {
@@ -695,7 +627,7 @@ export async function fetchAggregatedWeather(
   // Blend current temperature & humidity with nearest CWA automatic/manned weather station when valid
   const curTempItems = [
     ...normalizedModels.map((m) => ({ value: m.currentTemp, weight: m.weight })),
-    ...(cwaValid?.currentTemp !== undefined ? [{ value: cwaValid.currentTemp, weight: cwaValid.weight }] : []),
+    ...(cwaBundle?.station ? [{ value: cwaBundle.station.temp, weight: cwaWeight }] : []),
   ];
   const curHumidityItems = [
     ...normalizedModels.map((m) => ({ value: m.humidity, weight: m.weight })),
@@ -738,11 +670,8 @@ export async function fetchAggregatedWeather(
       apparentTemp: curApparent,
       humidity: Math.round(weightedAverage(curHumidityItems)),
       windSpeed: Number(weightedAverage(curWindItems).toFixed(1)),
-      weatherCode: pickConsensusWeatherCode(
-        cwaValid?.weatherCode !== undefined
-          ? [...normalizedModels.map((m) => ({ code: m.weatherCode, weight: m.weight })), { code: cwaValid.weatherCode, weight: cwaValid.weight }]
-          : normalizedModels.map((m) => ({ code: m.weatherCode, weight: m.weight }))
-      ),
+      // CWA's Wx describes a forecast period, not conditions at the station right now.
+      weatherCode: pickConsensusWeatherCode(normalizedModels.map((m) => ({ code: m.weatherCode, weight: m.weight }))),
       isDay: normalizedModels[0].isDay,
       uvIndex: currentUv,
       aqi: aqiRes.aqi,

@@ -1,41 +1,46 @@
-const CACHE_NAME = 'daystart-shell-v22';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './capy/icon.png'];
+const CACHE_NAME = 'daystart-shell-v23';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './capy/icon.png', './capy/capy-thermo.png'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => undefined)
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL);
+    // The first navigation isn't controlled yet. Include Vite's hashed JS/CSS now.
+    const html = await (await cache.match('./index.html')).text();
+    const assets = [...html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"/g)];
+    await cache.addAll(assets.map(match => match[1]));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith('daystart-shell-') && k !== CACHE_NAME)
+      .map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
-
-  const url = new URL(request.url);
-  // Let external weather / calendar APIs go straight to network
-  if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
-  );
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  // Forecast freshness is managed separately. Never substitute HTML for data or scripts.
+  if (request.url.startsWith(new URL('./data/', self.registration.scope).href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      const response = await fetch(request);
+      if (response.ok && response.type === 'basic') {
+        const key = request.mode === 'navigate' ? './index.html' : request;
+        await cache.put(key, response.clone()).catch(() => undefined);
+      }
+      return response;
+    } catch {
+      const key = request.mode === 'navigate' ? './index.html' : request;
+      return (await cache.match(key)) || Response.error();
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -238,7 +238,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="settings-row__info">
               <span className="settings-row__label">啟用每日早安提醒</span>
               <span className="settings-row__desc">
-                以人性化語氣從上方跳出通知，彙整天氣溫差、穿搭、雨傘、放假與明日節日。
+                請保持 App 開啟。關閉或被系統暫停時，可能無法準時提醒。
               </span>
             </div>
             <button
@@ -257,7 +257,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="settings-row">
             <div className="settings-row__info">
               <span className="settings-row__label">平日早安通知時間</span>
-              <span className="settings-row__desc">每天早上固定時間跳出上方提醒</span>
+              <span className="settings-row__desc">依裝置時間提醒，個人班表優先於假日</span>
             </div>
             <input
               type="time"
@@ -297,8 +297,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row">
             <div className="settings-row__info">
-              <span className="settings-row__label">每日首次開啟自動跳出上方提醒</span>
-              <span className="settings-row__desc">早上打開 App 時立即以玻璃上方通知條向你問好</span>
+              <span className="settings-row__label">早上開啟時補發提醒</span>
+              <span className="settings-row__desc">早上 5 點至中午前，若已過早晨設定時間且尚未通知，開啟時補發一次。</span>
             </div>
             <button
               type="button"
@@ -345,7 +345,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={onTriggerLiveBanner}
               >
                 <Sparkles size={14} />
-                跳出今日真實早安
+                預覽目前提醒
               </button>
 
               <div className="notify-demo-grid">

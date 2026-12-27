@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AggregatedWeather, CapybaraMood } from '../types';
-import { resolveWeatherDisplay } from '../services/weatherAggregator';
+import { weatherCodeToZh } from '../services/weatherAggregator';
 import { CapyAction, CapybaraMascot } from './CapybaraMascot';
 
 interface CapybaraPetProps {
@@ -49,20 +49,19 @@ function pickWeatherMatchedRestMood(
   hasTomorrowFestival: boolean
 ): CapybaraMood {
   const hour = new Date().getHours();
-  if (!weather) return 'chill' === 'chill' ? 'sunny' : 'sunny';
+  if (!weather) return 'sunny';
 
   const temp = weather.current.temp;
-  const rainProb = weather.today.maxRainProb;
-  const { group } = resolveWeatherDisplay(weather.current.weatherCode, rainProb);
+  const { group } = weatherCodeToZh(weather.current.weatherCode);
   const wind = weather.current.windSpeed;
   const aqi = weather.current.aqi ?? 40;
 
   const pool: CapybaraMood[] = [];
 
   // 1. Severe / dominant atmospheric cues first
-  if (rainProb > 40 && (group === 'storm' || weather.today.weatherCode >= 95)) {
+  if (group === 'storm') {
     pool.push('storm', 'storm', 'blanket', 'cozy-home', 'sleepy');
-  } else if (rainProb > 40 || group === 'rain') {
+  } else if (group === 'rain' || group === 'drizzle') {
     pool.push('rainy', 'rainy', 'cafe', 'blanket', 'cozy-home', 'commute');
   } else if (aqi >= 101) {
     pool.push('air-quality', 'air-quality', 'cafe', 'phone', 'sleepy');
@@ -106,12 +105,9 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   isOffWork,
   hasTomorrowFestival,
 }) => {
-  const petSize = typeof window !== 'undefined' && window.innerWidth < 768 ? 84 : 96;
-  const getFloorY = () => {
-    const h = window.innerHeight;
-    const isMobile = window.innerWidth < 768;
-    return h - petSize - (isMobile ? 80 : 12);
-  };
+  const [petSize, setPetSize] = useState(() => window.innerWidth < 768 ? 56 : 96);
+  const bounds = useRef({ left: 12, right: window.innerWidth - petSize - 12, floor: window.innerHeight - petSize - 12 });
+  const getFloorY = () => bounds.current.floor;
 
   const [renderPos, setRenderPos] = useState(() => ({
     x: typeof window !== 'undefined' ? Math.max(24, window.innerWidth * 0.74) : 200,
@@ -185,7 +181,39 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     }, 620);
   };
 
-  // Calm, low-energy Shimeji Roaming + Gravity + Pendulum Loop (pauses in background & reduced-motion)
+  // Measure the space beside the dock only when its layout changes, never per animation frame.
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const slot = document.querySelector('.pet-slot');
+    const measure = () => {
+      const rect = slot?.getBoundingClientRect();
+      const mobile = rect && rect.width > 0;
+      const size = mobile ? 56 : window.innerWidth < 1236 ? 68 : 96;
+      setPetSize(size);
+      const right = document.documentElement.clientWidth - size - 8;
+      const gutterStart = document.querySelector('.app-shell')?.getBoundingClientRect().right ?? right;
+      bounds.current = mobile
+        ? { left: rect.left, right: rect.right - size, floor: rect.bottom - size }
+        : { left: Math.min(gutterStart, right), right, floor: window.innerHeight - size - 12 };
+      const p = physRef.current;
+      if (dragRef.current.active) return;
+      p.x = Math.max(bounds.current.left, Math.min(bounds.current.right, p.x));
+      p.y = getFloorY();
+      setRenderPos(pos => ({ ...pos, x: p.x, y: p.y }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (slot) observer.observe(slot);
+    const shell = document.querySelector('.app-shell');
+    if (shell) observer.observe(shell);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [enabled]);
+
+  // Calm, low-energy Shimeji Roaming + Gravity + Pendulum Loop
   useEffect(() => {
     if (!enabled) return;
 
@@ -210,11 +238,11 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         setPetState('rest');
       } else {
         // 65% chance to take a gentle short stroll, 35% chance to just change chill resting pose
-        if (Math.random() < 0.65) {
-          const vw = window.innerWidth;
+        const { left, right } = bounds.current;
+        if (right - left >= 24 && Math.random() < 0.65) {
           let dir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-          if (p.x < 80) dir = 1;
-          else if (p.x > vw - petSize - 80) dir = -1;
+          if (p.x < left + 12) dir = 1;
+          else if (p.x > right - 12) dir = -1;
 
           p.facing = dir;
           p.vx = dir * (24 + Math.random() * 12); // Calm zen Capybara stroll!
@@ -237,9 +265,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       prevNow = now;
 
       const p = physRef.current;
-      const vw = window.innerWidth;
-      const floorY = getFloorY();
-      const maxX = Math.max(12, vw - petSize - 12);
+      const { left: minX, right: maxX, floor: floorY } = bounds.current;
 
       p.squashX += (1 - p.squashX) * Math.min(1, dt * 11);
       p.squashY += (1 - p.squashY) * Math.min(1, dt * 11);
@@ -260,8 +286,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         if (p.x < 10) {
           p.x = 10;
           p.vx = Math.abs(p.vx) * 0.52;
-        } else if (p.x > maxX) {
-          p.x = maxX;
+        } else if (p.x > window.innerWidth - petSize) {
+          p.x = window.innerWidth - petSize;
           p.vx = -Math.abs(p.vx) * 0.52;
         }
 
@@ -288,8 +314,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
 
         if (p.state === 'walk') {
           p.x += p.vx * dt;
-          if (p.x <= 12) {
-            p.x = 12;
+          if (p.x <= minX) {
+            p.x = minX;
             p.facing = 1;
             p.vx = Math.abs(p.vx) || 28;
           } else if (p.x >= maxX) {
@@ -303,7 +329,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
             spawnDust(heelX, p.y + petSize * 0.86, -p.facing);
           }
         } else {
-          p.x = Math.max(12, Math.min(maxX, p.x));
+          const home = Math.max(minX, Math.min(maxX, p.x));
+          p.x += (home - p.x) * Math.min(1, dt * 16);
         }
 
         if (now >= p.stateEndAt) {
@@ -311,14 +338,12 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
         }
       }
 
-      setRenderPos({
-        x: p.x,
-        y: p.y,
-        facing: p.facing,
-        swingDeg: p.swingDeg,
-        squashX: p.squashX,
-        squashY: p.squashY,
-      });
+      if (p.state !== 'rest' || Math.abs(p.squashX - 1) > 0.001 || Math.abs(p.squashY - 1) > 0.001) {
+        setRenderPos({
+          x: p.x, y: p.y, facing: p.facing, swingDeg: p.swingDeg,
+          squashX: p.squashX, squashY: p.squashY,
+        });
+      }
 
       rafId = requestAnimationFrame(tick);
     };
@@ -375,6 +400,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
     const p = physRef.current;
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!d.moved && dist > 7) {
       d.moved = true;
       p.state = 'grabbed';
@@ -418,6 +444,8 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
     const floorY = getFloorY();
 
     if (d.moved) {
+      // Return to the reserved space even when released directly over a button.
+      if (p.x < bounds.current.left || p.x > bounds.current.right) p.vx = 0;
       if (p.y < floorY - 8) {
         p.state = 'falling';
         p.vx *= 0.4;
@@ -496,6 +524,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
             className="shimeji-speech"
             style={{
               transform: `translateX(-50%) scaleX(${shouldFlip ? -1 : 1})`,
+              left: Math.min(window.innerWidth - 110, Math.max(110, renderPos.x + petSize / 2)) - renderPos.x,
             }}
           >
             {speech}
