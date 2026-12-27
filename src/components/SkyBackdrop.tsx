@@ -2,7 +2,6 @@ import React from 'react';
 import { DarkPalette, SeasonKey, WeatherFxPreview } from '../types';
 import { SEASON_BG_URLS } from '../config/seasonBackgrounds';
 import { WeatherEffects } from './WeatherEffects';
-import { SummerWaterCanvas } from './SummerWaterCanvas';
 
 interface SkyBackdropProps {
   weatherCode: number;
@@ -49,8 +48,7 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
 
   return (
     <>
-      {/* Layer -10: Crisp High-Res Seasonal Watercolor Artwork (Zero Blur!)
-          Kept as static fallback; summer replaces it with the WebGL water layer below. */}
+      {/* Layer -10: Crisp High-Res Seasonal Watercolor Artwork (Zero Blur, always static) */}
       <div
         className="season-bg-layer"
         style={{ backgroundImage: `url("${bgUrl}")` }}
@@ -58,12 +56,6 @@ export const SkyBackdrop: React.FC<SkyBackdropProps> = ({
       >
         <div className="season-bg-scrim" style={{ background: scrimColor }} />
       </div>
-
-      {/* Layer -9 (summer only): Single full-screen WebGL water refraction canvas.
-          Renders nothing on mobile / prefers-reduced-motion, leaving the static layer above. */}
-      {activeSeason === 'summer' && (
-        <SummerWaterCanvas imageUrl={bgUrl} scrimColor={scrimColor} />
-      )}
 
       {/* Layer -5: Independent Dynamic Weather Rendering Layer (Clear / Cloudy / Rain / Storm / Snow) */}
       <WeatherEffects

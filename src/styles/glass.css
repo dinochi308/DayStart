@@ -774,40 +774,107 @@ select:focus-visible {
   50% { transform: translate3d(10px, 5px, 0) rotate(1.1deg); }
 }
 
-/* ===== SUMMER Interactive Water Refraction Layer (WebGL, single full-screen canvas) =====
-   Sits at z-index -9: above .season-bg-layer (-10), below weather fx (-5) and all UI.
-   The canvas draws the summer artwork with pointer-driven UV displacement so ripples
-   refract the real backdrop; frosted cards above let it show through naturally.
-   No CSS ripple rings, no shimmer bands, no per-card filters. */
-.summer-water-layer {
-  position: fixed;
+/* ===== SUMMER Card Surface: Always-on Flowing Water Light (inside the card only) =====
+   - Clipped inside the card (position: absolute; inset: 0; overflow: hidden; z-index: 1,
+     above card background and below .season-card__content z-index: 10).
+   - mix-blend-mode: screen → only soft bright water light floats on dark frosted glass,
+     fully transparent in dark areas; no base color, no dark grid lines, no click ripple.
+   - ::before (10s) drifts up-right, ::after (14s) drifts down-left with slight scale,
+     so the shimmer keeps blending without any interaction.
+   - Animates ONLY transform (translate3d/scale) + opacity. No filter: blur(). */
+.summer-water-light {
+  position: absolute;
   inset: 0;
-  z-index: -9;
+  z-index: 1;
   overflow: hidden;
   pointer-events: none;
-  contain: layout paint style;
+  contain: paint;
+  mix-blend-mode: screen;
+  /* 卡片上緣內側極細微光 */
+  box-shadow: inset 0 1px 0 rgba(235, 252, 255, 0.36);
 }
 
-.summer-water-canvas {
+.summer-water-light::before,
+.summer-water-light::after {
+  content: "";
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+  inset: -22% -16%;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.4s ease;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  background-repeat: no-repeat;
 }
 
-.summer-water-canvas.is-ready {
-  opacity: 1;
+/* 第 1 層：不規則純白／淡冰青柔光斑（往右上緩慢漂移、微放大） */
+.summer-water-light::before {
+  background:
+    radial-gradient(ellipse 20% 11% at 22% 28%, rgba(255, 255, 255, 0.5) 0%, rgba(232, 250, 255, 0.22) 42%, transparent 72%),
+    radial-gradient(ellipse 14% 8% at 60% 22%, rgba(214, 244, 255, 0.42) 0%, rgba(214, 244, 255, 0.16) 44%, transparent 74%),
+    radial-gradient(ellipse 18% 9% at 82% 66%, rgba(255, 255, 255, 0.4) 0%, rgba(232, 250, 255, 0.16) 44%, transparent 74%),
+    radial-gradient(ellipse 12% 7% at 38% 84%, rgba(214, 244, 255, 0.36) 0%, rgba(214, 244, 255, 0.12) 46%, transparent 76%);
+  opacity: 0.85;
+  transform: translate3d(-4%, 3%, 0) scale(1.02);
 }
 
-.summer-water-scrim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transition: background 0.45s var(--ease-apple);
+/* 第 2 層：交錯光斑（往左下緩慢漂移、微縮放） */
+.summer-water-light::after {
+  background:
+    radial-gradient(ellipse 18% 10% at 72% 30%, rgba(255, 255, 255, 0.46) 0%, rgba(230, 250, 255, 0.18) 42%, transparent 74%),
+    radial-gradient(ellipse 16% 8% at 28% 58%, rgba(214, 244, 255, 0.42) 0%, rgba(214, 244, 255, 0.16) 44%, transparent 74%),
+    radial-gradient(ellipse 20% 9% at 56% 88%, rgba(255, 255, 255, 0.36) 0%, rgba(232, 250, 255, 0.14) 44%, transparent 76%),
+    radial-gradient(ellipse 10% 6% at 86% 78%, rgba(214, 244, 255, 0.34) 0%, rgba(214, 244, 255, 0.12) 46%, transparent 76%);
+  opacity: 0.74;
+  transform: translate3d(4%, -3%, 0) scale(1.07);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summer-water-light::before {
+    animation: summer-water-flow-a 10s ease-in-out infinite alternate;
+  }
+  .summer-water-light::after {
+    animation: summer-water-flow-b 14s ease-in-out -6s infinite alternate;
+  }
+  .season-card:nth-child(even) .summer-water-light::before {
+    animation-delay: -4s;
+  }
+  .season-card:nth-child(even) .summer-water-light::after {
+    animation-delay: -10s;
+  }
+}
+
+@keyframes summer-water-flow-a {
+  0% { transform: translate3d(-4%, 3%, 0) scale(1.02); opacity: 0.78; }
+  50% { transform: translate3d(0%, 0%, 0) scale(1.06); opacity: 1; }
+  100% { transform: translate3d(4%, -3%, 0) scale(1.09); opacity: 0.84; }
+}
+
+@keyframes summer-water-flow-b {
+  0% { transform: translate3d(4%, -3%, 0) scale(1.07); opacity: 0.7; }
+  50% { transform: translate3d(0%, 0%, 0) scale(1.03); opacity: 0.98; }
+  100% { transform: translate3d(-4%, 3%, 0) scale(1.0); opacity: 0.72; }
+}
+
+/* 淺色毛玻璃上 screen 對白底無效，改用略帶水色的柔光斑（normal 混合）確保仍清楚可見 */
+[data-tone="light"] .summer-water-light {
+  mix-blend-mode: normal;
+}
+
+[data-tone="light"] .summer-water-light::before {
+  background:
+    radial-gradient(ellipse 20% 11% at 22% 28%, rgba(255, 255, 255, 0.9) 0%, rgba(150, 224, 246, 0.4) 38%, rgba(140, 218, 244, 0.1) 66%, transparent 78%),
+    radial-gradient(ellipse 14% 8% at 60% 22%, rgba(255, 255, 255, 0.84) 0%, rgba(168, 230, 248, 0.36) 40%, rgba(160, 226, 246, 0.08) 68%, transparent 78%),
+    radial-gradient(ellipse 18% 9% at 82% 66%, rgba(255, 255, 255, 0.8) 0%, rgba(156, 226, 246, 0.32) 42%, rgba(150, 222, 244, 0.08) 68%, transparent 78%),
+    radial-gradient(ellipse 12% 7% at 38% 84%, rgba(146, 222, 245, 0.36) 0%, rgba(146, 222, 245, 0.12) 46%, transparent 78%);
+  opacity: 0.82;
+}
+
+[data-tone="light"] .summer-water-light::after {
+  background:
+    radial-gradient(ellipse 18% 10% at 72% 30%, rgba(255, 255, 255, 0.86) 0%, rgba(168, 230, 248, 0.36) 40%, rgba(160, 226, 246, 0.08) 68%, transparent 78%),
+    radial-gradient(ellipse 16% 8% at 28% 58%, rgba(146, 222, 245, 0.38) 0%, rgba(146, 222, 245, 0.14) 44%, rgba(146, 222, 245, 0.04) 68%, transparent 78%),
+    radial-gradient(ellipse 20% 9% at 56% 88%, rgba(255, 255, 255, 0.78) 0%, rgba(170, 230, 248, 0.3) 42%, transparent 78%),
+    radial-gradient(ellipse 10% 6% at 86% 78%, rgba(150, 224, 246, 0.32) 0%, rgba(150, 224, 246, 0.1) 46%, transparent 78%);
+  opacity: 0.7;
 }
 
 /* Preserve foreground contrast on the bright beach backdrop. */

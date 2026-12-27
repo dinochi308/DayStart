@@ -150,6 +150,9 @@ export const SeasonCard: React.FC<SeasonCardProps> = ({
           <SpringDappledShade isDark={isDark} />
         </div>
       )}
+      {season === 'summer' && (
+        <div className="season-card__surface-fx summer-water-light" aria-hidden="true" />
+      )}
 
       {/* Layer 2: Razor-sharp unobstructed content (z-index: 10) */}
       <div className="season-card__content">{children}</div>
