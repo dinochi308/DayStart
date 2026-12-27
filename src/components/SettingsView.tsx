@@ -742,7 +742,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="settings-row__info">
               <span className="settings-row__label">四季手繪背景與卡片特效</span>
               <span className="settings-row__desc">
-                自動依季節套用櫻花樹陰、沙灘互動水波、楓葉落葉堆積與雪松 30px 立體厚雪帽，也可隨時切換預覽
+                自動依季節套用櫻花樹陰、沙灘柔光水波、楓葉落葉堆積與雪松 30px 立體厚雪帽，也可隨時切換預覽
               </span>
             </div>
             <div className="palette-grid">

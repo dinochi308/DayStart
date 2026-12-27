@@ -763,23 +763,36 @@ select:focus-visible {
   50% { transform: translate3d(10px, 5px, 0) rotate(1.1deg); }
 }
 
-/* SUMMER Card Surface: Pure-Transparent Sunlight Caustics Web & Interactive Ripples */
-.summer-water-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  background: transparent;
-  pointer-events: none;
-  mix-blend-mode: overlay;
-  opacity: 0.42;
-}
-
-[data-tone="dark"] .summer-water-canvas {
+/* Soft sunlight reflected from water, clipped within the card. */
+.summer-water-light {
   mix-blend-mode: screen;
-  opacity: 0.36;
+}
+.summer-water-light::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  background:
+    radial-gradient(ellipse 44% 18% at 25% 24%, #fff 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 37% 19% at 79% 51%, #edfcff 0%, rgba(237, 252, 255, 0) 100%),
+    radial-gradient(ellipse 34% 16% at 39% 81%, #fff 0%, rgba(255, 255, 255, 0) 100%);
+  filter: blur(6px);
+  opacity: 0.26;
+  transform: rotate(-9deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .summer-water-light::before {
+    animation: summer-water-drift 10s ease-in-out infinite alternate;
+  }
+  .season-card:nth-child(even) .summer-water-light::before {
+    animation-delay: -4s;
+  }
+}
+@keyframes summer-water-drift {
+  from { transform: translate3d(-3%, -2%, 0) rotate(-9deg); opacity: 0.22; }
+  to { transform: translate3d(4%, 3%, 0) rotate(-5deg); opacity: 0.30; }
 }
 
-/* Subtle contrast safeguard so Summer caustic highlights never wash out card text */
+/* Preserve foreground contrast on the bright beach backdrop. */
 [data-season="summer"] .season-card__content {
   text-shadow: 0 1px 3px rgba(255, 255, 255, 0.32);
 }

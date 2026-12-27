@@ -1,7 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { SeasonKey } from '../types';
 import { SnowCap } from './SnowCap';
-import { CausticTarget, causticsEngine } from '../services/causticsEngine';
 
 interface SeasonCardProps {
   as?: 'section' | 'article' | 'div';
@@ -13,130 +12,6 @@ interface SeasonCardProps {
   ariaLabel?: string;
   children: React.ReactNode;
 }
-
-/**
- * Pure-Transparent Sunlight Caustics Overlay (Canvas inside z-index: 1, background: transparent)
- * - Powered by shared single-context WebGL Voronoi caustics engine (zero blue tint fill!)
- * - Pauses automatically when scrolled off-screen via IntersectionObserver
- * - Responds to scroll, pointermove, touchmove, and click with expanding concentric refraction ripples
- */
-const SummerCausticsSurface: React.FC<{
-  isDark: boolean;
-  cardIndex: number;
-  hostRef: React.RefObject<HTMLElement | null>;
-}> = ({ isDark, cardIndex, hostRef }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const targetRef = useRef<CausticTarget | null>(null);
-
-  useEffect(() => {
-    if (targetRef.current) {
-      targetRef.current.isDark = isDark;
-      targetRef.current.needsStaticPaint = true;
-    }
-  }, [isDark]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const host = hostRef.current;
-    if (!canvas || !host) return;
-
-    const ctx2d = canvas.getContext('2d');
-    if (!ctx2d) return;
-
-    const syncSize = () => {
-      // Lightweight resolution scaled cleanly by CSS for crisp, smooth GPU caustics
-      const w = Math.max(160, Math.min(480, Math.round((host.clientWidth || 320) * 0.75)));
-      const h = Math.max(100, Math.min(340, Math.round((host.clientHeight || 180) * 0.75)));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-        if (targetRef.current) targetRef.current.needsStaticPaint = true;
-      }
-    };
-    syncSize();
-
-    const target: CausticTarget = {
-      canvas,
-      ctx2d,
-      seedX: (cardIndex * 1.73 + 0.41) % 7.0,
-      seedY: (cardIndex * 2.19 + 0.83) % 7.0,
-      isDark,
-      isVisible: true,
-      energy: 0,
-      scrollShift: 0,
-      ripples: [],
-      needsStaticPaint: true,
-    };
-    targetRef.current = target;
-    causticsEngine.register(target);
-
-    const ro = new ResizeObserver(syncSize);
-    ro.observe(host);
-
-    let io: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      io = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (!entry) return;
-          target.isVisible = entry.isIntersecting;
-          if (entry.isIntersecting) {
-            target.needsStaticPaint = true;
-          }
-        },
-        { rootMargin: '60px 0px' }
-      );
-      io.observe(host);
-    }
-
-    let lastMoveSpawn = 0;
-
-    const emitRipple = (clientX: number, clientY: number, strength: number, throttleMs: number) => {
-      const now = performance.now();
-      if (throttleMs > 0 && now - lastMoveSpawn < throttleMs) return;
-      lastMoveSpawn = now;
-
-      const rect = host.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-
-      target.energy = Math.min(2.4, target.energy + strength * 0.65);
-      target.ripples.push({ x: nx, y: ny, age: 0, strength });
-      if (target.ripples.length > 6) target.ripples.shift();
-    };
-
-    const handlePointerMove = (e: PointerEvent) => {
-      emitRipple(e.clientX, e.clientY, 0.55, 115);
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (!t) return;
-      emitRipple(t.clientX, t.clientY, 0.68, 110);
-    };
-
-    const handleClick = (e: MouseEvent) => {
-      emitRipple(e.clientX, e.clientY, 0.95, 0);
-    };
-
-    host.addEventListener('pointermove', handlePointerMove, { passive: true });
-    host.addEventListener('touchmove', handleTouchMove, { passive: true });
-    host.addEventListener('click', handleClick, { passive: true });
-
-    return () => {
-      causticsEngine.unregister(target);
-      targetRef.current = null;
-      ro.disconnect();
-      io?.disconnect();
-      host.removeEventListener('pointermove', handlePointerMove);
-      host.removeEventListener('touchmove', handleTouchMove);
-      host.removeEventListener('click', handleClick);
-    };
-  }, [cardIndex, hostRef]);
-
-  return <canvas ref={canvasRef} className="summer-water-canvas" aria-hidden="true" />;
-};
 
 /**
  * Spring Dappled Tree-Shade & Soft Breeze Light (inside z-index: 1, strictly below content)
@@ -259,26 +134,24 @@ export const SeasonCard: React.FC<SeasonCardProps> = ({
   ariaLabel,
   children,
 }) => {
-  const cardRef = useRef<HTMLElement | null>(null);
   const isDark = resolvedTone === 'dark';
   const mirror = cardIndex % 2 === 1;
   const Tag = as;
 
   return (
     <Tag
-      ref={cardRef as React.RefObject<never>}
       id={id}
       aria-label={ariaLabel}
       className={`glass-panel glass-card season-card ${className}`}
     >
       {/* Layer 1: Surface FX strictly underneath content (z-index: 1, clipped inside border-radius: 24px) */}
-      {(season === 'spring' || season === 'summer') && (
+      {season === 'spring' && (
         <div className="season-card__surface-fx" aria-hidden="true">
-          {season === 'spring' && <SpringDappledShade isDark={isDark} />}
-          {season === 'summer' && (
-            <SummerCausticsSurface isDark={isDark} cardIndex={cardIndex} hostRef={cardRef} />
-          )}
+          <SpringDappledShade isDark={isDark} />
         </div>
+      )}
+      {season === 'summer' && (
+        <div className="season-card__surface-fx summer-water-light" aria-hidden="true" />
       )}
 
       {/* Layer 2: Razor-sharp unobstructed content (z-index: 10) */}
