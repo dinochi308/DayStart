@@ -1054,6 +1054,10 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     const gridN = size >= 100 ? 12 : 8;
     const startMs = performance.now();
     let cleanupVisibility: (() => void) | null = null;
+    let cleanupScroll: (() => void) | null = null;
+    // 捲動期間暫停高成本的網格變形重繪，把主執行緒讓給原生慣性捲動
+    let scrolling = false;
+    let scrollIdleTimer = 0;
 
     // Always load single crisp pose image (eliminates any frame-to-frame size jumping!)
     loadCachedImage(poseInfo.src)
@@ -1069,6 +1073,10 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         const render = (now: number) => {
           if (cancelled) return;
           rafId = 0;
+          if (scrolling) {
+            rafId = requestAnimationFrame(render);
+            return;
+          }
           const reduced = Boolean(motionMq?.matches);
           const t = reduced ? 0 : (now - startMs) / 1000;
 
@@ -1178,8 +1186,21 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
           }
         };
 
+        const handleScroll = () => {
+          scrolling = true;
+          window.clearTimeout(scrollIdleTimer);
+          scrollIdleTimer = window.setTimeout(() => {
+            scrolling = false;
+          }, 140);
+        };
+
         document.addEventListener('visibilitychange', handleVisibility);
+        window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
         cleanupVisibility = () => document.removeEventListener('visibilitychange', handleVisibility);
+        cleanupScroll = () => {
+          window.clearTimeout(scrollIdleTimer);
+          window.removeEventListener('scroll', handleScroll, true);
+        };
 
         rafId = requestAnimationFrame(render);
       })
@@ -1189,6 +1210,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
       cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
       cleanupVisibility?.();
+      cleanupScroll?.();
     };
   }, [canvasKey, animMode, poseInfo.src, isWalking, size]);
 

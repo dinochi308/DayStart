@@ -261,6 +261,8 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   background: var(--canvas-bg);
 }
 
@@ -274,6 +276,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -424,12 +429,22 @@ select:focus-visible {
 @media (max-width: 767px) {
   .app-shell {
     height: calc(100dvh - 66px - max(16px, env(safe-area-inset-bottom)));
-    mask-image: linear-gradient(black calc(100% - 14px), transparent);
     min-height: 0;
     overflow-y: auto;
+    /* 原生觸控慣性捲動＋阻尼；不讓捲動鏈外溢到外層頁面 */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scroll-behavior: smooth;
+    touch-action: pan-y;
     scrollbar-width: none;
     padding-bottom: 28px;
     scroll-padding-block: 24px;
+  }
+
+  .app-shell::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 }
 
@@ -2821,14 +2836,85 @@ select:focus-visible {
   .city-trigger { padding-inline: 10px; }
 }
 
-/* 手机端使用较轻的模糊半径，降低每帧合成成本（置于末端以覆盖基础规则） */
-@media (max-width: 767px) {
+/* ===== 手機端效能與捲動手感（≤768px）=====
+   手機 GPU 同時合成多張「backdrop-filter + drop-shadow + box-shadow」卡片時，
+   捲動會反覆重算圖層邊界，造成卡片底部邊緣閃爍與掉幀。
+   以下一次性關閉即時毛玻璃、改用高不透明度半透明底，並隔離合成層。 */
+@media (max-width: 768px) {
+  /* 依主題切換的高不透明度半透明底：視覺接近毛玻璃，但零即時模糊成本 */
+  :root {
+    --mobile-glass-bg: rgba(255, 251, 243, 0.86);
+    --mobile-glass-bg-strong: rgba(255, 252, 246, 0.93);
+    --mobile-glass-shadow: 0 6px 16px rgba(84, 56, 30, 0.08);
+    --mobile-glass-shadow-float: 0 10px 24px rgba(84, 56, 30, 0.12);
+  }
+
+  [data-tone="dark"] {
+    --mobile-glass-bg: rgba(38, 35, 32, 0.78);
+    --mobile-glass-bg-strong: rgba(30, 28, 26, 0.9);
+    --mobile-glass-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+    --mobile-glass-shadow-float: 0 10px 26px rgba(0, 0, 0, 0.42);
+  }
+
+  /* 卡片：關閉即時 backdrop-filter，改用乾淨半透明底＋輕量陰影，並強制穩定合成層 */
   .glass-panel,
+  .glass-card,
+  .season-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--mobile-glass-bg);
+    box-shadow: var(--mobile-glass-shadow), inset 0 1px 0 var(--glass-specular);
+    transform: translate3d(0, 0, 0);
+    -webkit-transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .glass-panel--strong {
+    background: var(--mobile-glass-bg-strong);
+    box-shadow: var(--mobile-glass-shadow-float), inset 0 1px 0 var(--glass-specular);
+  }
+
+  /* 圖層隔離：season-card 需保留 overflow: visible 讓外凸雪帽／楓葉不被裁切，
+     因此只使用 layout + style containment；無外凸裝飾的一般卡片才加上 paint containment */
+  .glass-card,
+  .season-card {
+    contain: layout style;
+  }
+
+  .glass-card:not(.season-card) {
+    contain: layout style paint;
+  }
+
+  /* 其他毛玻璃小元件（膠囊、底部 Dock、通知橫幅）：同步關閉即時模糊 */
   .glass-pill,
   .mobile-dock,
-  .top-banner {
-    backdrop-filter: blur(11px) saturate(130%);
-    -webkit-backdrop-filter: blur(11px) saturate(130%);
+  .top-banner,
+  .shimeji-speech {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--mobile-glass-bg-strong);
+  }
+
+  /* 雪帽與季節裝飾：移除 drop-shadow 濾鏡（每幀都要重算的 GPU 成本） */
+  .winter-snow-cap,
+  [data-tone="dark"] .winter-snow-cap,
+  .winter-snow-cap.season-ornament--mirror,
+  .banner-winter-cap,
+  [data-tone="dark"] .banner-winter-cap {
+    filter: none;
+    will-change: auto;
+  }
+
+  .autumn-corner,
+  [data-tone="dark"] .autumn-corner {
+    filter: none;
+  }
+
+  /* 春季樹影擺動：手機端改為靜態，減少每張卡片的合成層負擔 */
+  .spring-dapple-svg {
+    animation: none;
+    will-change: auto;
   }
 }
 

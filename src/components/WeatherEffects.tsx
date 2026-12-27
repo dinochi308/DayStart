@@ -96,9 +96,15 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.matchMedia
+        ? window.matchMedia('(max-width: 768px)').matches
+        : window.innerWidth <= 768);
+
     const isDark = resolvedTone === 'dark';
-    // 柔和光影/粒子不需要 2x 全螢幕填充率，1.5x 已足夠且大幅降低每幀像素成本
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    // 柔和光影/粒子不需要 2x 全螢幕填充率；手機端再降一檔以把 GPU 讓給捲動合成
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
     let vw = window.innerWidth;
     let vh = window.innerHeight;
     canvas.width = vw * dpr;
@@ -116,12 +122,14 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
 
     // Particle intensity follows the current weather, not the daily peak.
     const effectiveRainProb = mode === 'storm' ? 90 : mode === 'rain' ? 65 : 0;
-    const dropCount =
+    const baseDropCount =
       mode === 'storm'
         ? 68
         : mode === 'rain'
           ? Math.max(22, Math.min(58, Math.round(18 + effectiveRainProb * 0.45)))
           : 0;
+    // 手機端雨滴數量降至約 6 成，減少每幀描邊與填充成本
+    const dropCount = isMobile ? Math.round(baseDropCount * 0.6) : baseDropCount;
 
     const drops: Drop[] = Array.from({ length: dropCount }, () => {
       const depth = Math.random();
@@ -135,8 +143,8 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       };
     });
 
-    // 2. Multi-depth soft-focus snowflakes
-    const flakeCount = mode === 'snow' ? 30 : 0;
+    // 2. Multi-depth soft-focus snowflakes（手機端上限 20 顆，避免搶佔主執行緒）
+    const flakeCount = mode === 'snow' ? (isMobile ? 20 : 30) : 0;
     const flakes: Flake[] = Array.from({ length: flakeCount }, () => {
       const depth = Math.random();
       return {
@@ -151,11 +159,12 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     });
 
     // 3. Low-contrast soft drifting cloud shadows (cloudy / overcast / fog)
+    const cloudTotal = isMobile ? 3 : 5;
     const clouds: CloudBand[] =
       mode === 'cloudy'
-        ? Array.from({ length: 5 }, (_, idx) => ({
-            x: (idx / 5) * (vw + 420) - 200,
-            y: vh * (0.06 + idx * 0.18 + (idx % 2) * 0.04),
+        ? Array.from({ length: cloudTotal }, (_, idx) => ({
+            x: (idx / cloudTotal) * (vw + 420) - 200,
+            y: vh * (0.06 + idx * 0.24 + (idx % 2) * 0.04),
             rx: Math.max(220, vw * (0.24 + (idx % 3) * 0.09)),
             ry: Math.max(70, vh * (0.08 + (idx % 2) * 0.05)),
             speed: 0.16 + (idx % 3) * 0.09,
@@ -169,8 +178,14 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
     let nextLightningMs = performance.now() + (mode === 'storm' ? 4800 + Math.random() * 4800 : Infinity);
     let rafId = 0;
 
-    // 依模式限制重繪頻率：緩慢光影 20fps 已足夠滑順，雨雪/雷暴 30fps，避免每幀全螢幕重繪拖累捲動
-    const frameInterval = mode === 'clear' || mode === 'cloudy' ? 50 : 33;
+    // 依模式與裝置限制重繪頻率：手機端再降一檔，把主執行緒讓給捲動（捲動期間則完全暫停）
+    const frameInterval = isMobile
+      ? mode === 'clear' || mode === 'cloudy'
+        ? 66
+        : 50
+      : mode === 'clear' || mode === 'cloudy'
+        ? 50
+        : 33;
     let lastDraw = -Infinity;
 
     const draw = (now: number) => {
@@ -341,6 +356,18 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       }
     };
 
+    // 捲動期間暫停背景粒子重繪（passive + capture 監聽，不阻擋原生慣性捲動，也能捕捉 .app-shell 的捲動）
+    let scrollIdleTimer = 0;
+    const handleScroll = () => {
+      stopLoop();
+      window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        scrollIdleTimer = 0;
+        startLoop();
+      }, 140);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+
     const handleVisibility = () => {
       paused = document.hidden;
       if (paused) {
@@ -349,7 +376,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
         if (mode === 'storm') {
           nextLightningMs = performance.now() + 4500 + Math.random() * 4500;
         }
-        startLoop();
+        if (!scrollIdleTimer) startLoop();
       }
     };
 
@@ -357,7 +384,7 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
       if (motionMq?.matches) {
         stopLoop();
         ctx.clearRect(0, 0, vw, vh);
-      } else {
+      } else if (!scrollIdleTimer) {
         startLoop();
       }
     };
@@ -368,6 +395,8 @@ export const WeatherEffects: React.FC<WeatherEffectsProps> = ({
 
     return () => {
       stopLoop();
+      window.clearTimeout(scrollIdleTimer);
+      window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibility);
       motionMq?.removeEventListener?.('change', handleMotionChange);
