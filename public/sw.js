@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daystart-shell-v19';
+const CACHE_NAME = 'daystart-shell-v20';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './capy/icon.png'];
 
 self.addEventListener('install', (event) => {
