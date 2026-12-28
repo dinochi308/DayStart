@@ -28,6 +28,7 @@ import { SettingsView } from './components/SettingsView';
 import { MultiSourceModal } from './components/MultiSourceModal';
 import { CityPickerModal } from './components/CityPickerModal';
 import { CapybaraPet } from './components/CapybaraPet';
+import { AppPreloader } from './components/AppPreloader';
 
 const DEFAULT_SETTINGS: UserSettings = {
   userName: '',
@@ -80,6 +81,8 @@ export const App: React.FC = () => {
     useWeather(settings, todayKey, now);
   const weather = snapshot?.isFallback ? null : snapshot;
   const [banner, setBanner] = useState<TopBannerNotification | null>(null);
+  const [preloaderDone, setPreloaderDone] = useState(false);
+  const handlePreloaderDone = useCallback(() => setPreloaderDone(true), []);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [calendarYear, setCalendarYear] = useState<number | null>(null);
@@ -247,6 +250,9 @@ export const App: React.FC = () => {
 
   return (
     <>
+      {/* ===== Startup Preloader: glassy warm-orange progress bar while capybara poses decode ===== */}
+      {!preloaderDone && <AppPreloader onDone={handlePreloaderDone} />}
+
       <SkyBackdrop
         weatherCode={weather?.current.weatherCode ?? 1}
         resolvedTone={resolvedTone}

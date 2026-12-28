@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AggregatedWeather, CapybaraMood } from '../types';
 import { weatherCodeToZh } from '../services/weatherAggregator';
 import { CapyAction, CapybaraMascot } from './CapybaraMascot';
@@ -122,6 +123,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
 
   const petRef = useRef<HTMLDivElement>(null);
   const speechRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLSpanElement>(null);
 
   // Start calmly resting in a weather-appropriate pose (chill low-energy capybara!)
   const [petState, setPetState] = useState<PetState>('rest');
@@ -169,6 +171,17 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
       const clampedCenter = Math.min(window.innerWidth - 110, Math.max(110, center));
       bubble.style.left = `${petSize / 2 + direction * (clampedCenter - center)}px`;
       bubble.style.transform = `translateX(-50%) scaleX(${direction})`;
+    }
+
+    // 靜態橢圓地面陰影：固定落在地板高度，角色被抓起離地時縮小、變淡
+    const shadow = shadowRef.current;
+    if (shadow) {
+      const feetY = bounds.current.floor + petSize * 0.94;
+      const lift = Math.max(0, feetY - (y + petSize * 0.94));
+      const t = Math.min(1, lift / 150);
+      const scale = 1 - 0.24 * t;
+      shadow.style.transform = `translate3d(${x + petSize * 0.5}px, ${feetY}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      shadow.style.opacity = (0.9 - 0.5 * t).toFixed(3);
     }
   }, [petSize]);
   useLayoutEffect(paintPosition, [paintPosition, speech, petState]);
@@ -517,8 +530,15 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
   const baseline = petState === 'rest' || petState === 'landed' ? poseBaseline[mascotMood] : undefined;
   const footInset = petSize * (0.035 + 0.93 * (1 - (baseline ?? 0.948)));
 
-  return (
+  return createPortal(
     <div className="shimeji-layer" aria-label="畫面漫步卡比巴拉小精靈">
+      <span
+        ref={shadowRef}
+        className="shimeji-pet-shadow"
+        style={{ width: petSize * 0.66, height: petSize * 0.2 }}
+        aria-hidden="true"
+      />
+
       {dusts.map((dust) => (
         <span
           key={dust.id}
@@ -564,6 +584,7 @@ export const CapybaraPet: React.FC<CapybaraPetProps> = ({
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

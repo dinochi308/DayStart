@@ -650,15 +650,28 @@ select:focus-visible {
   border-radius: 24px;
   padding: 14px 16px;
   background: var(--glass-bg-strong);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  /* 進場只動 transform/opacity：縮小即時模糊半徑與陰影擴散，並強制獨立穩定合成層，
+     避免滑下／收起時周邊出現黑邊閃爍（Compositor Tile Artifact） */
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow-float), inset 0 1px 0 var(--glass-specular);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1), inset 0 1px 0 var(--glass-specular);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
   animation: bannerSlideIn 0.48s var(--ease-spring) both;
   cursor: pointer;
 }
 
-/* Thinner, Restrained Micro-Snow-Cap on Top Notification Banner */
+[data-tone="dark"] .top-banner {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--glass-specular);
+}
+
+/* Thinner, Restrained Micro-Snow-Cap on Top Notification Banner
+   不使用 filter: drop-shadow（會隨通知膠囊位移逐幀重算，造成邊緣黑邊閃爍） */
 .banner-winter-cap {
   position: absolute;
   top: -8px;
@@ -668,12 +681,10 @@ select:focus-visible {
   height: 15px;
   pointer-events: none;
   z-index: 20;
-  filter: drop-shadow(0 2px 4px rgba(96, 124, 156, 0.2));
 }
 
 [data-tone="dark"] .banner-winter-cap {
   opacity: 0.9;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.36));
 }
 
 /* ===== Restrained Top Banner Micro-Weather Accents (pointer-events: none) ===== */
@@ -901,25 +912,26 @@ select:focus-visible {
   animation: bannerSlideOut 0.28s var(--ease-apple) forwards;
 }
 
+/* 只做 translate3d + opacity（不縮放、不改 top/margin），避免模糊層逐幀重新取樣 */
 @keyframes bannerSlideIn {
   from {
     opacity: 0;
-    transform: translateY(-28px) scale(0.95);
+    transform: translate3d(0, -28px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes bannerSlideOut {
   from {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   to {
     opacity: 0;
-    transform: translateY(-24px) scale(0.96);
+    transform: translate3d(0, -24px, 0);
   }
 }
 
@@ -943,7 +955,7 @@ select:focus-visible {
   overflow: visible;
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 6px 16px rgba(15, 33, 58, 0.12), inset 0 1px 0 var(--glass-specular);
+  box-shadow: 0 3px 8px rgba(15, 33, 58, 0.08), inset 0 1px 0 var(--glass-specular);
 }
 
 .top-banner__icon--sky { background: linear-gradient(145deg, #6bb5ff, #2f78d8); color: #fff; }
@@ -2752,13 +2764,21 @@ select:focus-visible {
   color: var(--ink-tertiary);
 }
 
-/* ===== Roaming & Draggable Shimeji Desktop Capybara Pet ===== */
+/* ===== Roaming & Draggable Shimeji Desktop Capybara Pet =====
+   角色層由 createPortal 直接掛在 body 最外層，與卡片列表完全同級分離，
+   並強制獨立 GPU 合成層 + 堆疊上下文隔離，避免與毛玻璃卡片重疊時出現黑邊閃爍 */
 .shimeji-layer {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 39;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
 }
 
 .shimeji-pet {
@@ -2772,12 +2792,41 @@ select:focus-visible {
   -webkit-user-select: none;
   transform-origin: center 22%;
   will-change: transform;
-  filter: drop-shadow(0 8px 16px rgba(96, 58, 28, 0.2));
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
+  /* 不再使用 filter: drop-shadow：透明角色層的動態濾鏡會放大毛玻璃邊緣黑邊 Bug */
 }
 
 .shimeji-pet--grabbed {
   cursor: grabbing;
-  filter: drop-shadow(0 18px 26px rgba(96, 58, 28, 0.28));
+}
+
+/* 靜態烘焙感的橢圓地面陰影（預先羽化的 radial-gradient，零 filter/blur 成本） */
+.shimeji-pet-shadow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(58, 38, 20, 0.3) 0%,
+    rgba(58, 38, 20, 0.18) 42%,
+    rgba(58, 38, 20, 0.06) 68%,
+    rgba(58, 38, 20, 0) 100%
+  );
+  will-change: transform, opacity;
+}
+
+[data-tone="dark"] .shimeji-pet-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.46) 0%,
+    rgba(0, 0, 0, 0.28) 42%,
+    rgba(0, 0, 0, 0.1) 68%,
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 
 .shimeji-speech {
@@ -2790,13 +2839,17 @@ select:focus-visible {
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-primary);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  /* 跟隨角色移動的氣泡不可使用 backdrop-filter（會逐幀重算模糊並在卡片邊緣產生黑邊） */
+  background: rgba(255, 252, 246, 0.95);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 8px 20px rgba(96, 58, 28, 0.14);
+  box-shadow: 0 4px 12px rgba(96, 58, 28, 0.12);
   pointer-events: none;
   animation: fadeIn 0.18s ease both;
+}
+
+[data-tone="dark"] .shimeji-speech {
+  background: rgba(36, 33, 30, 0.95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .shimeji-dust {
@@ -2933,9 +2986,119 @@ select:focus-visible {
   }
 }
 
+/* ===== App 啟動預載層（毛玻璃暖橘進度條，z-index 高於所有內容）===== */
+.app-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  /* 低飽和深岩灰 × 暖沙毛玻璃底色，右上與左下各帶一抹微弱暖光暈 */
+  background:
+    radial-gradient(120% 90% at 82% 4%, rgba(245, 190, 107, 0.22) 0%, rgba(245, 190, 107, 0) 56%),
+    radial-gradient(90% 70% at 10% 98%, rgba(232, 139, 61, 0.14) 0%, rgba(232, 139, 61, 0) 62%),
+    linear-gradient(165deg, #2c2926 0%, #1f1c1a 52%, #161412 100%);
+  color: #f7efe3;
+  opacity: 1;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+  will-change: opacity;
+}
+
+.app-preloader--leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app-preloader__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: clamp(220px, 64vw, 260px);
+}
+
+.app-preloader__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: rgba(255, 244, 230, 0.82);
+}
+
+.app-preloader__brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe6b8 0%, #f5a24d 55%, #e88b3d 100%);
+  box-shadow: 0 0 8px rgba(245, 190, 107, 0.7);
+}
+
+.app-preloader__status {
+  margin: 0;
+  min-height: 21px;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: rgba(255, 246, 236, 0.86);
+}
+
+.app-preloader__track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.app-preloader__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--preloader-p, 0) * 1%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e88b3d, #f5be6b);
+  box-shadow: 0 0 12px rgba(245, 190, 107, 0.35);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-preloader__dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--preloader-p, 0) * 1%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #ffe6b8 0%, #f7b25a 45%, #e88b3d 100%);
+  box-shadow: 0 0 10px rgba(245, 190, 107, 0.8), 0 0 2px rgba(255, 236, 200, 0.9);
+  transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.app-preloader__pct {
+  font-family: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 244, 230, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .app-preloader,
+  .app-preloader__fill,
+  .app-preloader__dot {
+    transition-duration: 0.01ms !important;
   }
 
   .forecast-scroll,

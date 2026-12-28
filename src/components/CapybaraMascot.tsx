@@ -158,6 +158,32 @@ function loadCachedImage(src: string): Promise<HTMLImageElement> {
   return pending;
 }
 
+/** 全部卡比巴拉姿勢圖（提供啟動預載層並行預載與 decode 使用） */
+export const CAPYBARA_POSE_SRCS: string[] = Array.from(
+  new Set(Object.values(POSES).map((pose) => pose.src))
+);
+
+/**
+ * 並行預載並 decode 所有卡比巴拉動作圖，完成一張回呼一次進度。
+ * 寫入同一個 imgCache，之後 CapybaraMascot 切換姿勢時可直接取用已解碼圖片，不再閃白。
+ */
+export function preloadCapybaraPoses(onProgress?: (done: number, total: number) => void): Promise<void> {
+  const total = CAPYBARA_POSE_SRCS.length;
+  let done = 0;
+  const markDone = () => {
+    done += 1;
+    onProgress?.(done, total);
+  };
+  return Promise.all(
+    CAPYBARA_POSE_SRCS.map((src) =>
+      loadCachedImage(src)
+        .then((img) => (typeof img.decode === 'function' ? img.decode().catch(() => undefined) : undefined))
+        .catch(() => undefined)
+        .then(markDone)
+    )
+  ).then(() => undefined);
+}
+
 export function resolveCapybaraMood(
   weather: AggregatedWeather | null,
   briefing: MorningBriefing | null
@@ -1033,7 +1059,6 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
 
   const poseInfo = POSES[poseKey];
   const canvasKey = `${poseKey}:${animMode}:${size}`;
-  const canvasReady = paintedPose === canvasKey;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1048,9 +1073,6 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(size * dpr);
-    canvas.height = Math.round(size * dpr);
-
     const gridN = size >= 100 ? 12 : 8;
     const startMs = performance.now();
     let cleanupVisibility: (() => void) | null = null;
@@ -1063,6 +1085,12 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
     loadCachedImage(poseInfo.src)
       .then((activeImg) => {
         if (cancelled) return;
+        // 尺寸真的變了才重設畫布（重設會清空內容）。切換姿勢／動作時保留上一幀畫面，
+        // 等新姿勢第一幀畫好直接覆蓋，避免「舊圖卸載 → 新圖未解碼」之間閃白。
+        const targetW = Math.round(size * dpr);
+        const targetH = Math.round(size * dpr);
+        if (canvas.width !== targetW) canvas.width = targetW;
+        if (canvas.height !== targetH) canvas.height = targetH;
         const iw = activeImg.naturalWidth;
         const ih = activeImg.naturalHeight;
         const vx = new Float32Array((gridN + 1) * (gridN + 1));
@@ -1245,12 +1273,14 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
         </span>
       ))}
 
-      {!canvasReady && (
+      {paintedPose === null && (
         <img
           src={poseInfo.src}
           alt={poseInfo.alt}
           width={size}
           height={size}
+          decoding="sync"
+          draggable={false}
           style={{ position: 'absolute', inset: 0, width: size, height: size, objectFit: 'contain' }}
         />
       )}
@@ -1262,7 +1292,7 @@ export const CapybaraMascot: React.FC<CapybaraMascotProps> = ({
           height: size,
           display: 'block',
           pointerEvents: 'none',
-          opacity: canvasReady ? 1 : 0,
+          opacity: paintedPose === null ? 0 : 1,
         }}
       />
     </div>
