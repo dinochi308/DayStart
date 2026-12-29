@@ -382,6 +382,10 @@ export const App: React.FC = () => {
               onDeleteEvent={handleDeleteEvent}
               subscriptions={subscriptions}
               onUpdateSubscriptions={setSubscriptions}
+              weekdayNotifyTime={settings.weekdayNotifyTime}
+              holidayNotifyTime={settings.holidayNotifyTime}
+              useHolidayDelayTime={settings.useHolidayDelayTime}
+              mascotName={settings.mascotName}
             />
           )}
 

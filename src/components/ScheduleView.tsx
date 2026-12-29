@@ -4,6 +4,7 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Download,
   ExternalLink,
   Link2,
@@ -28,6 +29,14 @@ import {
   resolveDayWorkStatus,
 } from '../services/calendarService';
 import { CapybaraMascot } from './CapybaraMascot';
+import {
+  buildAndroidAlarmIntentUrl,
+  buildGoogleCalendarAlarmUrl,
+  buildGoogleCalendarDayEventUrl,
+  downloadMorningAlarmICS,
+  exportCombinedScheduleAndAlarmICS,
+  isAndroidDevice,
+} from '../services/quickLinkService';
 
 interface ScheduleViewProps {
   workMode: WorkMode;
@@ -39,6 +48,10 @@ interface ScheduleViewProps {
   onDeleteEvent: (id: string) => void;
   subscriptions: CalendarSubscription[];
   onUpdateSubscriptions: (subs: CalendarSubscription[]) => void;
+  weekdayNotifyTime?: string;
+  holidayNotifyTime?: string;
+  useHolidayDelayTime?: boolean;
+  mascotName?: string;
 }
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -54,6 +67,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   onDeleteEvent,
   subscriptions,
   onUpdateSubscriptions,
+  weekdayNotifyTime = '07:30',
+  holidayNotifyTime = '09:00',
+  useHolidayDelayTime = true,
+  mascotName = '巴拉',
 }) => {
   const todayKey = formatDateKey(new Date());
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
@@ -226,16 +243,20 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     }
   };
 
-  const handleExportIcs = () => {
-    const ics = exportScheduleToICS(shifts, events);
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `DayStart-班表行程-${todayKey}.ics`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setSyncNotice({ type: 'ok', text: '已匯出 .ics 檔案，可直接雙擊加入 Apple 行事曆或 Google 行事曆！' });
+  const handleExportCombined = () => {
+    const baseIcs = exportScheduleToICS(shifts, events);
+    exportCombinedScheduleAndAlarmICS({
+      baseScheduleIcs: baseIcs,
+      weekdayTime: weekdayNotifyTime,
+      holidayTime: holidayNotifyTime,
+      useHolidayDelayTime,
+      mascotName,
+      dateTag: todayKey,
+    });
+    setSyncNotice({
+      type: 'ok',
+      text: '已一鍵打包「班表＋行程＋每日早安鬧鐘」為 .ics！點開即可同時匯入 Apple / Google / Outlook 行事曆。',
+    });
   };
 
   return (
@@ -548,22 +569,92 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 </button>
               </div>
             </form>
+
+            <a
+              href={buildGoogleCalendarDayEventUrl({
+                dateKey: selectedDate,
+                shift: selectedStatus.shift,
+                events: selectedStatus.events,
+              })}
+              target="_blank"
+              rel="noreferrer"
+              className="secondary-btn"
+              style={{ width: '100%', textDecoration: 'none', marginTop: 2 }}
+            >
+              <CalendarPlus size={14} />
+              一鍵把這天加入 Google 行事曆
+              <ExternalLink size={11} />
+            </a>
           </div>
         </section>
       </div>
 
-      {/* ===== Calendar Linking & Sync Panel (.ics / iCal URL / Apple & Google Calendar) ===== */}
+      {/* ===== One-Tap Lazy Calendar & Alarm Hub (All Platforms) ===== */}
       <section className="glass-panel glass-card">
         <div className="card-kicker">
           <span className="card-kicker__left">
             <Link2 size={16} style={{ color: 'var(--accent-blue)' }} />
-            連結外部行事曆（Apple / Google / Outlook）
+            一鍵連接行事曆與鬧鐘（全平台懶人包）
           </span>
         </div>
 
         <p className="card-body">
-          可匯入 Apple / Google 行事曆的 <code>.ics</code> 檔、貼上公開 iCal 訂閱網址，或把 DayStart 的班表一鍵匯出回你的手機與電腦行事曆。
+          不用繁瑣設定，一鍵把「班表＋行程＋每日早安響鈴鬧鐘」同步到 iPhone / iPad / Android / Mac / Windows 的 Apple、Google 或 Outlook 行事曆。
         </p>
+
+        <div className="quick-connect-grid">
+          <button type="button" className="primary-btn" onClick={handleExportCombined}>
+            <Download size={15} />
+            一鍵匯出班表＋早安鬧鐘
+          </button>
+
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => {
+              downloadMorningAlarmICS({
+                weekdayTime: weekdayNotifyTime,
+                holidayTime: holidayNotifyTime,
+                useHolidayDelayTime,
+                mascotName,
+              });
+              setSyncNotice({
+                type: 'ok',
+                text: `已產生每日早安鬧鐘（平日 ${weekdayNotifyTime}${
+                  useHolidayDelayTime ? ` / 假日 ${holidayNotifyTime}` : ''
+                }），點開即可加入系統行事曆響鈴。`,
+              });
+            }}
+          >
+            <Clock size={14} />
+            單獨加早安鬧鐘 (.ics)
+          </button>
+
+          <a
+            href={buildGoogleCalendarAlarmUrl(weekdayNotifyTime, mascotName)}
+            target="_blank"
+            rel="noreferrer"
+            className="secondary-btn"
+            style={{ textDecoration: 'none' }}
+          >
+            <CalendarPlus size={14} />
+            Google 行事曆一鍵鬧鐘
+            <ExternalLink size={11} />
+          </a>
+
+          {isAndroidDevice() && (
+            <a
+              href={buildAndroidAlarmIntentUrl(weekdayNotifyTime, mascotName)}
+              className="secondary-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              <Clock size={14} />
+              Android 開啟系統時鐘
+            </a>
+          )}
+        </div>
+
+        <div className="divider-line" />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <input
@@ -575,16 +666,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           />
           <button
             type="button"
-            className="primary-btn"
+            className="secondary-btn"
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={15} />
-            匯入 .ics 行事曆檔
-          </button>
-
-          <button type="button" className="secondary-btn" onClick={handleExportIcs}>
-            <Download size={15} />
-            匯出班表為 .ics
+            匯入外部 .ics 行事曆檔
           </button>
 
           <a
@@ -595,7 +681,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
             style={{ textDecoration: 'none' }}
           >
             <CalendarPlus size={15} />
-            開啟 Google 行事曆
+            從 Google 匯出 .ics
             <ExternalLink size={12} />
           </a>
         </div>

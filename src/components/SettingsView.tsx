@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import {
   Bell,
   BellRing,
+  CalendarPlus,
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   CloudSun,
+  Copy,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
@@ -34,6 +38,13 @@ import {
   getNotificationPermission,
   requestSystemNotificationPermission,
 } from '../services/notificationService';
+import {
+  buildAndroidAlarmIntentUrl,
+  buildGoogleCalendarAlarmUrl,
+  copyAlarmShortcutSummary,
+  downloadMorningAlarmICS,
+  isAndroidDevice,
+} from '../services/quickLinkService';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -185,6 +196,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [permission, setPermission] = useState<NotificationPermissionState>(() => getNotificationPermission());
   const [showCwaKey, setShowCwaKey] = useState(false);
+  const [alarmNotice, setAlarmNotice] = useState<string | null>(null);
   // 卡比巴拉全造型圖鑑：預設收合，維持設定頁簡潔
   const [showGallery, setShowGallery] = useState(false);
   const [newDefaultPrep, setNewDefaultPrep] = useState('');
@@ -431,6 +443,88 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__info">
+              <span className="settings-row__label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Clock size={15} style={{ color: 'var(--accent-blue)' }} />
+                一鍵連到系統鬧鐘與行事曆（全平台）
+              </span>
+              <span className="settings-row__desc">
+                一次把平日 {settings.weekdayNotifyTime}
+                {settings.useHolidayDelayTime ? ` ／ 假日 ${settings.holidayNotifyTime}` : ''} 排進手機或電腦的鬧鐘與行事曆，就算關閉 App 也能準時響鈴提醒。
+              </span>
+            </div>
+
+            <div className="quick-connect-grid">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => {
+                  downloadMorningAlarmICS({
+                    weekdayTime: settings.weekdayNotifyTime,
+                    holidayTime: settings.holidayNotifyTime,
+                    useHolidayDelayTime: settings.useHolidayDelayTime,
+                    mascotName: settings.mascotName,
+                  });
+                  setAlarmNotice('已產生「DayStart-早安鬧鐘.ics」！點開檔案按「全部加入」即可全平台準時響鈴。');
+                }}
+              >
+                <Download size={14} />
+                一鍵加早安鬧鐘 (.ics)
+              </button>
+
+              <a
+                href={buildGoogleCalendarAlarmUrl(settings.weekdayNotifyTime, settings.mascotName)}
+                target="_blank"
+                rel="noreferrer"
+                className="option-chip-btn"
+                style={{ textDecoration: 'none' }}
+              >
+                <CalendarPlus size={14} />
+                Google 行事曆一鍵鬧鐘
+                <ExternalLink size={11} />
+              </a>
+
+              {isAndroidDevice() ? (
+                <a
+                  href={buildAndroidAlarmIntentUrl(settings.weekdayNotifyTime, settings.mascotName)}
+                  className="option-chip-btn"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Clock size={14} />
+                  Android 開啟系統時鐘
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="option-chip-btn"
+                  onClick={async () => {
+                    const ok = await copyAlarmShortcutSummary({
+                      weekdayTime: settings.weekdayNotifyTime,
+                      holidayTime: settings.holidayNotifyTime,
+                      useHolidayDelayTime: settings.useHolidayDelayTime,
+                      mascotName: settings.mascotName,
+                    });
+                    setAlarmNotice(
+                      ok
+                        ? '已複製鬧鐘時間與 App 連結！iPhone 可貼進「捷徑 → 自動化」或「時鐘」備註。'
+                        : '複製失敗，請手動長按複製網址。'
+                    );
+                  }}
+                >
+                  <Copy size={14} />
+                  複製捷徑 / 鬧鐘資訊
+                </button>
+              )}
+            </div>
+
+            {alarmNotice && (
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--accent-green)' }}>
+                {alarmNotice}
+              </div>
+            )}
           </div>
         </div>
       </div>

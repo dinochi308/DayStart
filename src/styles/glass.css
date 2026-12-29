@@ -1987,6 +1987,13 @@ select:focus-visible {
   width: 100%;
 }
 
+.quick-connect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
 @media (max-width: 480px) {
   .notify-demo-grid {
     grid-template-columns: 1fr;
