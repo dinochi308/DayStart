@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   CloudSun,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -41,6 +42,9 @@ interface SettingsViewProps {
   onOpenCityPicker: () => void;
   onTriggerLiveBanner: () => void;
   onTriggerDemoBanner: (banner: TopBannerNotification) => void;
+  pwaInstalled?: boolean;
+  canOneTapInstall?: boolean;
+  onInstallApp?: () => void;
 }
 
 const DEMO_BANNERS: Array<{ label: string; banner: Omit<TopBannerNotification, 'id' | 'timestamp'> }> = [
@@ -175,6 +179,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenCityPicker,
   onTriggerLiveBanner,
   onTriggerDemoBanner,
+  pwaInstalled = false,
+  canOneTapInstall = false,
+  onInstallApp,
 }) => {
   const [permission, setPermission] = useState<NotificationPermissionState>(() => getNotificationPermission());
   const [showCwaKey, setShowCwaKey] = useState(false);
@@ -951,11 +958,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 安裝到手機與電腦桌面（PWA）
               </span>
               <span className="settings-row__desc">
-                · iPhone / iPad：用 Safari 開啟後點「分享 → 加入主畫面」，即可擁有全螢幕玻璃 App 與推播支援。
-                <br />
-                · Android / Windows / macOS：在 Chrome 或 Edge 網址列點「安裝 DayStart」，獨立視窗開啟更順手。
+                {pwaInstalled
+                  ? '你目前已經從主畫面以獨立 App 模式開啟 DayStart 囉 ✨'
+                  : canOneTapInstall
+                    ? '點一下下方按鈕即可一鍵加到主畫面，享有全螢幕玻璃質感與更完整的通知體驗。'
+                    : '點一下下方按鈕查看你目前裝置專屬的 3 步驟加入主畫面圖解教學。'}
               </span>
             </div>
+
+            {pwaInstalled ? (
+              <div className="status-chip status-chip--green" style={{ alignSelf: 'flex-start' }}>
+                <Check size={14} />
+                <span>已加到主畫面</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="primary-btn"
+                style={{ width: '100%' }}
+                onClick={onInstallApp}
+              >
+                <Download size={15} />
+                <span>{canOneTapInstall ? '一鍵加到主畫面' : '加到主畫面（查看步驟）'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BellRing, CalendarDays, MapPin, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { BellRing, CalendarDays, Download, MapPin, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import {
   CalendarEvent,
   CalendarSubscription,
@@ -18,6 +18,7 @@ import { resolveDayWorkStatus } from './services/calendarService';
 import { briefingToTopBanner, buildMorningBriefing } from './services/adviceEngine';
 import { fireSystemNotification } from './services/notificationService';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { useLocalClock, useMorningScheduler } from './hooks/useMorningScheduler';
 import { SkyBackdrop } from './components/SkyBackdrop';
 import { getCurrentSeason } from './components/WeatherEffects';
@@ -27,6 +28,7 @@ import { ScheduleView } from './components/ScheduleView';
 import { SettingsView } from './components/SettingsView';
 import { MultiSourceModal } from './components/MultiSourceModal';
 import { CityPickerModal } from './components/CityPickerModal';
+import { InstallGuideModal } from './components/InstallGuideModal';
 import { CapybaraPet } from './components/CapybaraPet';
 import { AppPreloader } from './components/AppPreloader';
 
@@ -85,6 +87,7 @@ export const App: React.FC = () => {
   const handlePreloaderDone = useCallback(() => setPreloaderDone(true), []);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const pwaInstall = usePwaInstall();
   const [calendarYear, setCalendarYear] = useState<number | null>(null);
   useEffect(() => {
     let active = true;
@@ -304,6 +307,18 @@ export const App: React.FC = () => {
           </nav>
 
           <div className="header-actions">
+            {!pwaInstall.isInstalled && (
+              <button
+                type="button"
+                className="glass-pill icon-pill-btn install-header-btn"
+                onClick={pwaInstall.triggerInstall}
+                title="加到主畫面（像 App 一樣開啟）"
+                aria-label="加到主畫面"
+              >
+                <Download size={14} style={{ color: 'var(--accent-blue)' }} />
+                <span className="install-header-btn__label">加到主畫面</span>
+              </button>
+            )}
             <button
               type="button"
               className="glass-pill icon-pill-btn icon-pill-btn--square"
@@ -378,6 +393,9 @@ export const App: React.FC = () => {
               onOpenCityPicker={() => setCityPickerOpen(true)}
               onTriggerLiveBanner={handlePreviewLiveBanner}
               onTriggerDemoBanner={(demo) => setBanner(demo)}
+              pwaInstalled={pwaInstall.isInstalled}
+              canOneTapInstall={pwaInstall.canOneTapInstall}
+              onInstallApp={pwaInstall.triggerInstall}
             />
           )}
         </main>
@@ -416,9 +434,16 @@ export const App: React.FC = () => {
         onClose={() => setCityPickerOpen(false)}
       />
 
+      <InstallGuideModal
+        open={pwaInstall.guideOpen}
+        platform={pwaInstall.platform}
+        browser={pwaInstall.browser}
+        onClose={pwaInstall.closeGuide}
+      />
+
       {/* ===== Roaming & Draggable Shimeji Desktop Capybara Pet ===== */}
       <CapybaraPet
-        enabled={(settings.desktopPetEnabled ?? true) && !cityPickerOpen && !sourcesOpen}
+        enabled={(settings.desktopPetEnabled ?? true) && !cityPickerOpen && !sourcesOpen && !pwaInstall.guideOpen}
         mascotName={settings.mascotName ?? '巴拉'}
         weather={weather}
         isOffWork={todayStatus.isOffWork}
